@@ -1,0 +1,266 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mjomba Furniture | Quality Furniture in Nairobi</title>
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header class="site-header">
+        <div class="container nav-container">
+            <a href="/" class="logo">
+    <img src="{% static 'store/images/mjomba-armchair-logo.png' %}" alt="Mjomba Furniture logo">
+    <span>MJOMBA <span class="furniture-word">FURNITURE</span></span>
+</a>
+
+            <nav class="main-nav">
+                <a href="/">Home</a>
+                <a href="#popular">Popular</a>
+                <a href="#new-arrivals">New Arrivals</a>
+                <a href="#contact">Contact</a>
+            </nav>
+
+            <a href="{% url 'cart' %}" class="cart-link">
+    <span>🛒</span> Cart <span class="cart-count">0</span>
+</a>
+               
+            
+        </div>
+    </header>
+
+    <main>
+
+        <!-- HERO SECTION -->
+        <section class="hero">
+            <div class="container hero-content">
+
+                <div class="hero-text">
+                    <p class="eyebrow">WELCOME TO MJOMBA FURNITURE</p>
+
+                    <h1>Make Your House Feel Like <span>Home.</span></h1>
+
+                    <p>
+                        Discover quality furniture at affordable prices.
+                        From beautiful sofas to stylish beds, find the
+                        perfect furniture for your space.
+                    </p>
+
+                    <a href="#popular" class="primary-button">
+                        Explore Furniture
+                    </a>
+                </div>
+
+                <div class="hero-visual" aria-hidden="true">
+                    {% if popular_products.0.image %}
+                        <img
+                            src="{{ popular_products.0.image.url }}"
+                            alt=""
+                        >
+                    {% elif new_arrivals.0.image %}
+                        <img
+                            src="{{ new_arrivals.0.image.url }}"
+                            alt=""
+                        >
+                    {% endif %}
+                </div>
+
+            </div>
+        </section>
+
+        <!-- BENEFITS -->
+        <section class="benefits">
+            <div class="container benefit-grid">
+
+                <div>
+                    <span>✓</span>
+                    <h3>Quality Furniture</h3>
+                    <p>Furniture for every home.</p>
+                </div>
+
+                <div>
+                    <span>✓</span>
+                    <h3>Affordable Prices</h3>
+                    <p>Options for different budgets.</p>
+                </div>
+
+                <div>
+                    <span>✓</span>
+                    <h3>Convenient Enquiries</h3>
+                    <p>Order enquiries through WhatsApp.</p>
+                </div>
+
+                <div>
+                    <span>✓</span>
+                    <h3>New & Second-hand</h3>
+                    <p>More choices for your needs.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- POPULAR PRODUCTS -->
+        <section class="section popular-section" id="popular">
+            <div class="container">
+
+                <div class="section-heading">
+                    <p class="eyebrow">CUSTOMER FAVOURITES</p>
+                    <h2>Popular Products</h2>
+                    <p>Explore some of the furniture our customers love.</p>
+                </div>
+
+                <div class="product-grid">
+
+                    {% for product in popular_products %}
+                    <a href="{% url 'product_detail' product.slug %}" class="product-card">
+
+                        {% if product.image %}
+                            <img
+                                src="{{ product.image.url }}"
+                                alt="{{ product.name }}"
+                                class="product-image"
+                            >
+                        {% else %}
+                            <div class="product-placeholder">
+                                No image available
+                            </div>
+                        {% endif %}
+
+                        <div class="product-info">
+                            <span class="product-tag">Popular</span>
+
+                            <h3>{{ product.name }}</h3>
+
+                            <p class="product-price">
+                                KSh {{ product.price|floatformat:0 }}
+                            </p>
+
+                            <p class="product-condition">
+                                {{ product.get_condition_display }}
+                            </p>
+
+                            <p>{{ product.location }}</p>
+
+                            <button
+    type="button"
+    class="add-cart-button"
+    data-product-id="{{ product.id }}"
+    data-product-name="{{ product.name }}"
+    data-product-price="{{ product.price }}"
+    data-product-image="{% if product.image %}{{ product.image.url }}{% endif %}"
+    data-product-url="{% url 'product_detail' product.slug %}"
+>
+    Add to Cart
+</button>
+                                
+                           
+                        </div>
+
+                    </a>
+                    {% empty %}
+                        <p>No popular products have been selected yet.</p>
+                    {% endfor %}
+
+                </div>
+            </div>
+        </section>
+
+        <!-- NEW ARRIVALS -->
+        <section class="section" id="new-arrivals">
+            <div class="container">
+
+                <div class="section-heading">
+                    <p class="eyebrow">FRESH FINDS</p>
+                    <h2>New Arrivals</h2>
+                    <p>Discover the latest additions to our collection.</p>
+                </div>
+
+                <div class="product-grid">
+
+                    {% for product in new_arrivals %}
+                    <a href="{% url 'product_detail' product.slug %}" class="product-card">
+
+                        {% if product.image %}
+                            <img
+                                src="{{ product.image.url }}"
+                                alt="{{ product.name }}"
+                                class="product-image"
+                            >
+                        {% else %}
+                            <div class="product-placeholder">
+                                No image available
+                            </div>
+                        {% endif %}
+
+                        <div class="product-info">
+                            <span class="product-tag">New Arrival</span>
+
+                            <h3>{{ product.name }}</h3>
+
+                            <p class="product-price">
+                                KSh {{ product.price|floatformat:0 }}
+                            </p>
+
+                            <p class="product-condition">
+                                {{ product.get_condition_display }}
+                            </p>
+
+                            <p>{{ product.location }}</p>
+
+                            <button
+    type="button"
+    class="add-cart-button"
+    data-product-id="{{ product.id }}"
+    data-product-name="{{ product.name }}"
+    data-product-price="{{ product.price }}"
+    data-product-image="{% if product.image %}{{ product.image.url }}{% endif %}"
+    data-product-url="{% url 'product_detail' product.slug %}"
+>
+    Add to Cart
+</button>
+                                
+                            
+                        </div>
+
+                    </a>
+                    {% empty %}
+                        <p>No new furniture arrivals yet.</p>
+                    {% endfor %}
+
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer id="contact">
+        <div class="container footer-content">
+
+            <div>
+                <h2>MJOMBA FURNITURE</h2>
+                <p>Your home, your style, our furniture.</p>
+            </div>
+
+            <div>
+                <h3>Contact Us</h3>
+                <p>Phone: 0794605921</p>
+                <p>Serving customers across Nairobi.</p>
+                <a href="https://wa.me/254794605921">WhatsApp Us</a>
+            </div>
+
+        </div>
+
+        <p class="copyright">
+            &copy; 2026 Mjomba Furniture. All rights reserved.
+        </p>
+    </footer>
+    <script src="{% static 'store/js/cart.js' %}"></script>
+</body>
+</html>
+

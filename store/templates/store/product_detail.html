@@ -1,0 +1,135 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ product.name }} | Mjomba Furniture</title>
+
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+</head>
+
+<body>
+
+    <header class="site-header">
+        <div class="container nav-container">
+            <a href="/" class="logo">MJOMBA <span>FURNITURE</span></a>
+
+            <nav class="main-nav">
+                <a href="/">Home</a>
+                <a href="/#categories">Categories</a>
+                <a href="/#popular">Popular</a>
+                <a href="/#new-arrivals">New Arrivals</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="section">
+        <div class="container">
+
+            <p>
+                <a href="/">Home</a> / {{ product.name }}
+            </p>
+
+            <div class="product-detail-layout">
+
+                <div class="product-detail-image">
+                    {% if product.image %}
+                        <img
+                            src="{{ product.image.url }}"
+                            alt="{{ product.name }}"
+                        >
+                    {% else %}
+                        <p>No product image available.</p>
+                    {% endif %}
+                </div>
+
+                <div class="product-detail-info">
+
+                    <p class="eyebrow">
+                        {{ product.get_condition_display }}
+                    </p>
+
+                    <h1>{{ product.name }}</h1>
+
+                    <h2 class="product-price">
+                        KSh {{ product.price|floatformat:0 }}
+                    </h2>
+
+                    <p>{{ product.description }}</p>
+
+                    <p>
+                        <strong>Category:</strong>
+                        {{ product.category.name }}
+                    </p>
+
+                    <p>
+                        <strong>Condition:</strong>
+                        {{ product.get_condition_display }}
+                    </p>
+
+                    <p>
+                        <strong>Location:</strong>
+                        {{ product.location }}
+                    </p>
+
+                    <p>
+                        <strong>Availability:</strong>
+                        {{ product.get_availability_type_display }}
+                    </p>
+
+                    <p>
+                        <strong>Quantity available:</strong>
+                        {{ product.quantity }}
+                    </p>
+
+                    
+                   <!-- Add to Cart button -->
+<button type="button" id="add-to-cart-button" class="primary-button">
+    Add to Cart
+</button>
+
+<!-- Keep the WhatsApp enquiry option -->
+<a href="https://wa.me/254794605921?text=Hello%20Mjomba%20Furniture%2C%20I%20am%20interested%20in%20{{ product.name|urlencode }}"
+   class="primary-button"
+   target="_blank">
+    Enquire on WhatsApp
+</a>
+
+<!-- Make product information available to JavaScript -->
+{{ product_data|json_script:"product-data" }}
+
+<!-- Load the shopping cart JavaScript file -->
+<script src="{% static 'store/js/cart.js' %}"></script>
+
+<script>
+    // Read the product information supplied by Django.
+    const product = JSON.parse(
+        document.getElementById('product-data').textContent
+    );
+
+    // Find the Add to Cart button.
+    const addToCartButton = document.getElementById('add-to-cart-button');
+
+    // Add the product when the customer clicks the button.
+    addToCartButton.addEventListener('click', function() {
+        addToCart(product);
+    });
+</script>
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>© 2026 Mjomba Furniture. All rights reserved.</p>
+        </div>
+    </footer>
+
+</body>
+</html>

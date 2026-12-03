@@ -1,0 +1,732 @@
+/* GENERAL SETTINGS */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    color: #171717;
+    background: #ffffff;
+    line-height: 1.6;
+}
+
+.container {
+    width: 90%;
+    max-width: 1200px;
+    margin: auto;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+/* HEADER */
+
+.site-header {
+    background: white;
+    padding: 18px 0;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.nav-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 23px;
+    font-weight: bold;
+    color: #512477;
+    text-decoration: none;
+    flex-shrink: 0;
+}
+
+.logo img {
+    height: 60px;
+    width: 65px;
+    object-fit: contain;
+    display: block;
+}
+
+.logo > span {
+    display: inline-block;
+    color: #512477 !important;
+    white-space: nowrap;
+    font-size: 23px;
+    font-weight: bold;
+}
+
+.logo > span .furniture-word {
+    color: #642F24 !important;
+}
+
+.main-nav {
+    display: flex;
+    gap: 22px;
+}
+
+.main-nav a {
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.main-nav a:hover {
+    color: #512477;
+}
+
+.cart-link {
+    background: #512477;
+    color: white;
+    padding: 10px 16px;
+    border-radius: 6px;
+}
+
+/* HERO */
+
+.hero {
+    background: linear-gradient(90deg, #171717, #512477);
+    color: white;
+    padding: 100px 0;
+}
+
+.hero-content {
+    min-height: 300px;
+    display: flex;
+    align-items: center;
+}
+
+.hero-text {
+    max-width: 650px;
+}
+
+.eyebrow {
+    color: #642F24;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+
+.hero .eyebrow {
+    color: #e7c8f5;
+}
+
+.hero h1 {
+    font-size: 48px;
+    line-height: 1.2;
+    margin-bottom: 20px;
+}
+
+.hero h1 span {
+    color: #e7c8f5;
+}
+
+.hero-text > p:not(.eyebrow) {
+    font-size: 17px;
+    margin-bottom: 30px;
+    max-width: 550px;
+}
+
+/* BUTTONS */
+
+.primary-button {
+    display: inline-block;
+    background: #642F24;
+    color: white;
+    padding: 14px 25px;
+    border-radius: 5px;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+.primary-button:hover {
+    background: #512477;
+}
+
+/* BENEFITS */
+
+.benefits {
+    padding: 35px 0;
+    background: #f8f5fa;
+}
+
+.benefit-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    text-align: center;
+}
+
+.benefit-grid span {
+    color: #512477;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+.benefit-grid h3 {
+    font-size: 16px;
+    margin: 5px 0;
+}
+
+.benefit-grid p {
+    color: #777;
+    font-size: 13px;
+}
+
+/* GENERAL SECTIONS */
+
+.section {
+    padding: 75px 0;
+}
+
+.section-heading {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.section-heading h2 {
+    font-size: 32px;
+    margin-bottom: 8px;
+}
+
+.section-heading > p:last-child {
+    color: #777;
+}
+
+/* CATEGORIES */
+
+.category-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 18px;
+}
+
+.category-card {
+    text-align: center;
+    padding: 25px 10px;
+    border: 1px solid #eeeeee;
+    border-radius: 8px;
+    transition: 0.3s;
+}
+
+.category-card:hover {
+    border-color: #512477;
+    transform: translateY(-5px);
+}
+
+.category-icon {
+    font-size: 38px;
+    margin-bottom: 10px;
+}
+
+.category-card h3 {
+    font-size: 14px;
+}
+
+/* PRODUCTS */
+
+.popular-section {
+    background: #faf8fb;
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 22px;
+}
+
+.product-card {
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #eeeeee;
+    transition: 0.3s;
+}
+
+.product-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.product-placeholder {
+    height: 190px;
+    background: #f1edf4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 75px;
+}
+
+.product-info {
+    padding: 18px;
+}
+
+.product-tag {
+    background: #eee5f5;
+    color: #512477;
+    font-size: 11px;
+    padding: 5px 9px;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
+.product-info h3 {
+    margin: 12px 0 5px;
+    font-size: 17px;
+}
+
+.product-price {
+    color: #642F24;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+.product-condition {
+    color: #777;
+    font-size: 13px;
+    margin: 5px 0 15px;
+}
+
+.add-cart-button {
+    width: 100%;
+    background: #512477;
+    color: white;
+    border: none;
+    padding: 11px;
+    border-radius: 5px;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* NEW ARRIVALS */
+
+.arrival-message {
+    background: #f8f5fa;
+    padding: 45px 20px;
+    text-align: center;
+    border-radius: 8px;
+}
+
+.arrival-message p {
+    color: #777;
+    margin-top: 8px;
+}
+
+/* CALL TO ACTION */
+
+.cta-section {
+    background: #642F24;
+    color: white;
+    text-align: center;
+    padding: 65px 20px;
+}
+
+.cta-section h2 {
+    font-size: 30px;
+    margin-bottom: 10px;
+}
+
+.cta-section p {
+    margin-bottom: 25px;
+}
+
+/* FOOTER */
+
+footer {
+    background: #171717;
+    color: white;
+    padding: 45px 0 15px;
+}
+
+.footer-content {
+    display: flex;
+    justify-content: space-between;
+    gap: 30px;
+    margin-bottom: 30px;
+}
+
+.footer-content h3 {
+    margin-bottom: 10px;
+}
+
+.footer-content p {
+    color: #cccccc;
+}
+
+.footer-content a {
+    color: #e7c8f5;
+}
+
+.copyright {
+    text-align: center;
+    border-top: 1px solid #444;
+    padding-top: 15px;
+    font-size: 13px;
+    color: #aaaaaa;
+}
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 850px) {
+    .main-nav {
+        display: none;
+    }
+
+    .benefit-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .category-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .product-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 500px) {
+    .logo {
+    font-size: 17px;
+    gap: 6px;
+}
+
+.logo img {
+    height: 48px;
+    width: 50px;
+}
+   
+
+    .hero {
+        padding: 65px 0;
+    }
+
+    .hero h1 {
+        font-size: 34px;
+    }
+
+    .section {
+        padding: 50px 0;
+    }
+
+    .section-heading h2 {
+        font-size: 26px;
+    }
+
+    .benefit-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .category-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .product-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .footer-content {
+        flex-direction: column;
+    }
+    /* FIX PRODUCT PHOTOS */
+.product-card .product-image {
+    display: block;
+    width: 100%;
+    height: 230px !important;
+    max-height: 230px;
+    object-fit: contain !important;
+    object-position: center;
+    background-color: #f5f5f5;
+    padding: 8px;
+    box-sizing: border-box;
+}
+
+/* Keep product cards neat */
+.product-card {
+    overflow: hidden;
+}
+
+.product-card .product-info {
+    padding: 15px;
+}
+}
+/* PRODUCT PHOTOS - ALL SCREEN SIZES */
+.product-card .product-image {
+    display: block;
+    width: 100%;
+    height: 230px;
+    object-fit: contain;
+    object-position: center;
+    background-color: #f5f5f5;
+    padding: 8px;
+    box-sizing: border-box;
+}
+
+.product-card {
+    overflow: hidden;
+}
+
+/* =====================================
+   MJOMBA HERO - BLENDED FURNITURE
+===================================== */
+
+.hero {
+    background: linear-gradient(
+        110deg,
+        #171717 0%,
+        #512477 65%,
+        #642F24 100%
+    );
+    color: white;
+    padding: 75px 0;
+    overflow: hidden;
+    position: relative;
+}
+
+.hero-content {
+    min-height: 350px;
+    display: flex;
+    align-items: center;
+    position: relative;
+    isolation: isolate;
+}
+
+.hero-text {
+    position: relative;
+    z-index: 3;
+    width: 62%;
+    max-width: 650px;
+}
+
+.hero-visual {
+    position: absolute;
+    z-index: 1;
+    right: -35px;
+    top: -10%;
+    width: 58%;
+    height: 120%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+
+    /* Fade the image into the banner */
+    -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0%,
+        rgba(0, 0, 0, 0.25) 10%,
+        black 35%,
+        black 75%,
+        transparent 100%
+    );
+
+    mask-image: linear-gradient(
+        to right,
+        transparent 0%,
+        rgba(0, 0, 0, 0.25) 10%,
+        black 35%,
+        black 75%,
+        transparent 100%
+    );
+}
+
+.hero-visual img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    filter: drop-shadow(0 15px 20px rgba(0, 0, 0, 0.25));
+}
+
+/* MOBILE */
+@media (max-width: 650px) {
+    .hero {
+        padding: 55px 0;
+    }
+
+    .hero-content {
+        min-height: 390px;
+    }
+
+    .hero-text {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .hero-visual {
+        width: 85%;
+        right: -35px;
+        opacity: 0.35;
+    }
+
+    .hero h1 {
+        font-size: 34px;
+    }
+}
+
+/* FIX: Mjomba logo and name side by side */
+.site-header .logo {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: auto !important;
+    max-width: 100%;
+    gap: 8px;
+    text-decoration: none;
+}
+
+.site-header .logo img {
+    display: block !important;
+    height: 48px !important;
+    width: 48px !important;
+    min-width: 48px;
+    max-width: 48px !important;
+    object-fit: contain;
+    flex: 0 0 48px;
+}
+
+.site-header .logo > span {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    white-space: nowrap;
+    font-size: 18px !important;
+    font-weight: bold;
+    line-height: 1.1;
+    color: #512477;
+}
+
+.site-header .logo .furniture-word {
+    display: inline !important;
+    color: #642F24 !important;
+}
+
+/* Smaller logo on phones */
+@media (max-width: 500px) {
+    .site-header .logo {
+        gap: 5px;
+    }
+
+    .site-header .logo img {
+        height: 38px !important;
+        width: 38px !important;
+        min-width: 38px;
+        max-width: 38px !important;
+        flex-basis: 38px;
+    }
+
+    .site-header .logo > span {
+        font-size: 14px !important;
+    }
+}
+/* Keep product images inside the screen */
+.product-detail img,
+.product-image,
+.product-detail-image {
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+/* Prevent product detail layout from overflowing */
+.product-detail,
+.product-detail-container {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.product-detail img {
+    display: block;
+    margin: 0 auto;
+}
+/* Product detail image: keep it within the screen */
+.product-detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 30px;
+    align-items: start;
+}
+
+.product-detail-image {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.product-detail-image img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    max-height: 70vh;
+    height: auto;
+    object-fit: contain;
+    margin: 0 auto;
+}
+
+.product-detail-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    .product-detail-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .product-detail-image img {
+        max-height: 55vh;
+    }
+}
+/* Final product image sizing */
+.product-detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 25px;
+    align-items: start;
+}
+
+.product-detail-image {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    max-height: 65vh;
+    overflow: hidden;
+}
+
+.product-detail-image img {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 65vh !important;
+    object-fit: contain;
+}
+
+@media (max-width: 700px) {
+    .product-detail-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .product-detail-image {
+        max-height: 55vh;
+    }
+
+    .product-detail-image img {
+        max-height: 55vh !important;
+    }
+}

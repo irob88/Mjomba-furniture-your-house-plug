@@ -1,0 +1,31 @@
+venv/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+db.sqlite3
+db.sqlite3.*
+*.backup
+*.tar.gz
+staticfiles/
+.DS_Store
+
+# Project backups
+project_backup/
+store.backup/
+
+# Uploaded furniture photos
+media/
+
+# Local environment
+.venv/
+venv/
+
+# Production and development secrets
+.env
+.env.*
+!.env.example
+
+# Collected static files
+staticfiles/
+config/settings.py.before_deployment
