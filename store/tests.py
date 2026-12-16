@@ -632,6 +632,16 @@ class Mpesa(Base, TestCase):
         self.assertEqual((payment.status, payment.claimed_receipt, payment.checkout_request_id),
                          ('pending', 'SFKMANUAL1', None))
 
+    def test_wrong_store_number_is_not_shown_as_waiting(self):
+        cache.clear()
+        self.client.force_login(self.item.seller.user)
+        with mock.patch.object(mpesa, '_post', return_value={
+                'ResultCode': '4999', 'ResultDesc': 'Merchant does not exist'}):
+            reply = self.client.get(f'/seller/{self.item.pk}/pay/status/').json()
+        self.assertEqual(reply['status'], 'failed')
+        self.assertContains(self.client.get(f'/seller/{self.item.pk}/pay/'), 'prompts are not working right now')
+        self.assertNotIn(self.item, Product.objects.public())
+
     def test_prompt_asks_for_the_chosen_price(self):
         self.poll('1032')
         with mock.patch.object(mpesa, '_post', return_value={'ResponseCode': '0', 'CheckoutRequestID': 'ws_2'}) as sent:

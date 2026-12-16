@@ -80,6 +80,7 @@ REASONS = {
     '1037': 'The phone did not respond. Make sure it is on and unlocked, then try again.',
     '1019': 'The request took too long. Please try again.',
     '2001': 'The M-Pesa PIN was wrong.',
+    'setup': 'M-Pesa prompts are not working right now. Please pay by Till or Send Money instead.',
 }
 
 
@@ -97,6 +98,10 @@ def check(payment, receipt=''):
     except MpesaError:
         return 'pending'            # also what they reply while the PIN is being typed
     code = str(data.get('ResultCode', ''))
+    # Safaricom reports a wrong store number under the "still waiting" code.
+    if 'merchant does not exist' in str(data.get('ResultDesc', '')).lower():
+        logger.error('M-Pesa does not know this store number or Till. Check the M-Pesa settings.')
+        code = 'setup'
     try:
         if code == '0':
             services.confirm_listing_payment(payment, receipt, by_mpesa=True)
