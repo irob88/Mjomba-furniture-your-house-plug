@@ -72,6 +72,31 @@ document.addEventListener('submit', event => {
 const filters = document.getElementById('filters');
 if (filters && matchMedia('(max-width: 800px)').matches && filters.dataset.keep === undefined) filters.open = false;
 
+// Show the chosen photos and video before they are sent.
+document.querySelectorAll('input[type=file]').forEach(input => {
+  const box = el('div', { className: 'photo-edit' }); input.after(box);
+  input.addEventListener('change', () => {
+    box.querySelectorAll('img, video').forEach(m => URL.revokeObjectURL(m.src));
+    box.replaceChildren(...[...input.files].map(f => {
+      if (f.size > (f.type.startsWith('video') ? 50 : 12) * 1048576) return el('p', { className: 'errorlist', textContent: f.name + ' is too big.' });
+      return el(f.type.startsWith('video') ? 'video' : 'img', { src: URL.createObjectURL(f), alt: f.name, muted: true, controls: true });
+    }));
+  });
+});
+
+// Waiting for M-Pesa
+const waiting = document.querySelector('[data-pay-status]');
+if (waiting) {
+  let tries = 0;
+  const timer = setInterval(async () => {
+    if (++tries > 45) { clearInterval(timer); waiting.append(el('p', { textContent: 'This is taking longer than usual. Press Check again in a minute.' })); return; }
+    try {
+      const data = await (await fetch(waiting.dataset.payStatus)).json();
+      if (data.status !== 'pending') { clearInterval(timer); location.reload(); }
+    } catch { /* offline for a moment: try again */ }
+  }, 4000);
+}
+
 // Cart page
 const box = document.getElementById('cart-lines');
 async function showCart() {

@@ -18,6 +18,7 @@ Setting up on a new computer: create a virtual environment, run `pip install -r 
 |---|---|
 | Order | An order is an enquiry. It holds no stock until staff confirm it. |
 | Confirm | Holds the stock for 48 hours, then gives it back automatically. |
+| Payment | Customers pay after delivery. Custom designs can have a deposit if the customer agrees. Take either from the order's page. |
 | Record sale | Takes the stock, works out the commission and creates any referral reward. |
 | Outside sellers | Approved once. Every new or edited listing is approved too. |
 | Listing fee | First listing free for 24 hours, then KSh 100 to 200 for 5 days. |
@@ -35,7 +36,7 @@ One test needs PostgreSQL (two people buying the last item). It is skipped on SQ
 ## Put it on Render
 
 1. Back up the live database first (`pg_dump`, or Render's own backups).
-2. Build command: `./build.sh`. Start command: `gunicorn config.wsgi:application`. Health check path: `/healthz`.
+2. Build command: `./build.sh`. Start command: `gunicorn config.wsgi:application --timeout 120` (the timeout leaves room for video uploads). Health check path: `/healthz`.
 3. Environment variables: `SECRET_KEY`, `DATABASE_URL`, `CLOUDINARY_URL`, and `DEBUG=False`. With your own domain, also set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` (`https://yourdomain`).
 4. Password reset emails need the `EMAIL_...` values in `.env.example`.
 
@@ -43,7 +44,7 @@ Render deletes uploaded files on every deploy, so do not skip `CLOUDINARY_URL`. 
 
 ## Automatic M-Pesa
 
-Off until every `MPESA_...` value is set. Until then sellers type their M-Pesa code and Finance checks it in Dashboard > Listing fees. The automatic path has been tested only against a simulated M-Pesa, so try it in Safaricom's sandbox before going live.
+Off until every `MPESA_...` value is set. Until then sellers type their M-Pesa code and Finance checks it in Dashboard > Listing fees. A Till or Paybill is required. Safaricom cannot send prompts for a personal number. With a Till, set `MPESA_TRANSACTION_TYPE=CustomerBuyGoodsOnline`, `MPESA_SHORTCODE` to the store number and `MPESA_PARTY_B` to the till number. The automatic path has been tested only against a simulated M-Pesa, so try it in Safaricom's sandbox before going live.
 
 ## Backups
 

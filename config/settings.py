@@ -198,6 +198,8 @@ MPESA = {
 }
 MPESA["BASE_URL"] = os.getenv("MPESA_BASE_URL", "https://sandbox.safaricom.co.ke")
 MPESA["TRANSACTION_TYPE"] = os.getenv("MPESA_TRANSACTION_TYPE", "CustomerPayBillOnline")
+# Safaricom only reports to a public https address, so set this when testing at home.
+MPESA["CALLBACK_BASE"] = os.getenv("MPESA_CALLBACK_BASE", "").rstrip("/")
 MPESA["PARTY_B"] = os.getenv("MPESA_PARTY_B", MPESA["SHORTCODE"])
 
 LOGGING = {

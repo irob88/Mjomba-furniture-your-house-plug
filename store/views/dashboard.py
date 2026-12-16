@@ -6,16 +6,18 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, ProtectedError, Q, Sum
 from django.db.models.functions import TruncMonth
-from django.http import Http404
+from django.core.cache import cache
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .. import services
-from ..forms import CategoryForm, SaleForm, ShopSettingsForm, StaffProductForm
+from .. import mpesa, services
+from ..forms import CategoryForm, OrderPaymentForm, SaleForm, ShopSettingsForm, StaffProductForm
 from ..models import (
     AuditLog, Category, ListingPayment, Order, Product, Referral, Sale, SellerProfile, ShopSettings,
 )
+from .seller import callback_url
 
 TOTAL = ExpressionWrapper(F('quantity_sold') * F('unit_price'), output_field=DecimalField())
 
@@ -222,7 +224,7 @@ def orders(request):
 def order_detail(request, pk):
     services.release_expired_orders()
     order = get_object_or_404(
-        Order.objects.prefetch_related('items__product__seller', 'sales').select_related('referrer'), pk=pk)
+        Order.objects.prefetch_related('items__product__seller', 'sales', 'payments').select_related('referrer'), pk=pk)
     if request.method == 'POST':
         if not request.user.has_perm('store.change_order'):
             raise PermissionDenied
@@ -230,17 +232,67 @@ def order_detail(request, pk):
         if action == 'confirm':
             _try(request, 'Confirmed. The stock is now held.', services.confirm_order, order, request.user)
         elif action == 'cancel':
-            _try(request, 'Order cancelled.', services.cancel_order, order, request.user,
+            _try(request, lambda paid: f'Order cancelled. The customer had paid KSh {paid:,.0f}. Agree the refund with them.'
+                 if paid else 'Order cancelled.', services.cancel_order, order, request.user,
                  request.POST.get('note', ''))
         elif action == 'complete':
             if not request.user.has_perm('store.add_sale'):
                 raise PermissionDenied
             _try(request, 'Sale recorded and stock updated.', services.complete_order, order, request.user,
                  request.POST.get('money') or None)
+        elif action in ('prompt', 'record', 'ask'):
+            if not request.user.has_perm('store.add_sale'):
+                raise PermissionDenied
+            _take_payment(request, order, action)
         return redirect('dash_order', pk)
+    waiting = next((p for p in order.payments.all() if p.status == 'pending'), None)
     return render(request, 'dashboard/order_detail.html', {
+        'waiting': waiting, 'last': order.payments.first(), 'automatic': mpesa.enabled(),
+        'pay_form': OrderPaymentForm(order=order),
         'order': order, 'external': any(i.product.is_external for i in order.items.all()),
         'whatsapp_url': f'https://wa.me/{order.customer_phone}'})
+
+
+def _take_payment(request, order, action):
+    if action == 'ask':
+        waiting = order.payments.filter(status='pending').first()
+        if waiting:
+            mpesa.check(waiting)
+        return
+    form = OrderPaymentForm(request.POST, order=order)
+    if not form.is_valid():
+        messages.error(request, ' '.join(e for errors in form.errors.values() for e in errors))
+        return
+    d = form.cleaned_data
+    if action == 'record':
+        _try(request, 'Payment recorded.', services.record_order_payment, order, d['kind'], d['amount'],
+             request.user, d['receipt'], d['cash'], d['agreed'])
+        return
+    if not mpesa.enabled():
+        messages.error(request, 'M-Pesa prompts are not connected yet. Record the payment instead.')
+        return
+    try:
+        payment = services.start_order_payment(
+            order, d['kind'], d['amount'], request.user, d['phone'], d['agreed'], prompt=True)
+        try:
+            mpesa.send_prompt(payment, callback_url(request))
+        except mpesa.MpesaError as error:
+            services.fail_payment(payment, str(error))
+            raise services.RuleError(str(error))
+    except services.RuleError as error:
+        messages.error(request, str(error))
+
+
+@staff('view_order')
+def order_pay_status(request, pk):
+    payment = get_object_or_404(Order, pk=pk).payments.first()
+    if not payment:
+        return JsonResponse({'status': 'none'})
+    if payment.status == 'pending' and cache.add(f'mpesa-order-check:{payment.pk}', 1, 3):
+        mpesa.check(payment)
+    response = JsonResponse({'status': payment.status})
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 # ------------------------------------------------------------------ money
@@ -278,6 +330,7 @@ def sale_settle(request, pk):
 @staff('view_listingpayment')
 def payments(request):
     return render(request, 'dashboard/payments.html', {
+        'automatic': mpesa.enabled(),
         'page': _page(request, ListingPayment.objects.select_related('seller', 'product', 'verified_by'))})
 
 
@@ -288,6 +341,10 @@ def payment_action(request, pk):
     if request.POST.get('action') == 'verify':
         _try(request, 'Payment verified.', services.confirm_listing_payment, payment,
              request.POST.get('receipt', ''), request.user)
+    elif request.POST.get('action') == 'check':
+        result = mpesa.check(payment)
+        messages.info(request, {'paid': 'M-Pesa says it was paid. The payment is verified.',
+                                'failed': 'M-Pesa says it was not paid.'}.get(result, 'M-Pesa has no answer yet.'))
     else:
         _try(request, 'Payment rejected.', services.close_listing_payment, payment, 'failed', request.user,
              'We could not find this payment.')

@@ -41,3 +41,23 @@ def clean_photo(upload):
         raise
     except Exception as error:
         raise ValidationError('That file is not a photo we can read. Use a JPG, PNG or WebP.') from error
+
+
+MAX_VIDEO = 50 * 1024 * 1024
+
+
+def clean_video(upload):
+    """Checks what the file really is, whatever its name says."""
+    if upload.size > MAX_VIDEO:
+        raise ValidationError('The video must be smaller than 50 MB. About 30 seconds is plenty.')
+    upload.seek(0)
+    head = upload.read(16)
+    upload.seek(0)
+    if head[4:8] == b'ftyp' and head[8:12] not in (b'heic', b'heix', b'mif1', b'msf1', b'avif'):
+        kind = 'mov' if head[8:12] == b'qt  ' else 'mp4'
+    elif head[:4] == b'\x1a\x45\xdf\xa3':
+        kind = 'webm'
+    else:
+        raise ValidationError('That file is not a video we can use. Please upload an MP4, MOV or WebM.')
+    upload.name = f'{uuid.uuid4().hex}.{kind}'
+    return upload

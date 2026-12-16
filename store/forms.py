@@ -6,7 +6,7 @@ from django.db import transaction
 
 from . import services, throttle
 from .models import Category, CustomerProfile, Product, ProductImage, SellerProfile, ShopSettings
-from .photos import clean_photo
+from .photos import clean_photo, clean_video
 
 User = get_user_model()
 MAX_EXTRA = 6
@@ -132,10 +132,16 @@ class ProductForm(forms.ModelForm):
         label='Main photo', required=False,
         widget=forms.FileInput(attrs={'accept': 'image/jpeg,image/png,image/webp'}))
     more_photos = ManyPhotosField(label=f'More photos (up to {MAX_EXTRA})', required=False)
+    video_file = forms.FileField(
+        label='Video (optional)', required=False,
+        help_text='Up to 50 MB, about 30 seconds. Film it somewhere you are happy for buyers to see.',
+        widget=forms.FileInput(attrs={'accept': 'video/mp4,video/quicktime,video/webm'}))
+    remove_video = forms.BooleanField(label='Remove the current video', required=False)
     remove_photos = forms.ModelMultipleChoiceField(
         queryset=ProductImage.objects.none(), required=False, label='Remove extra photos',
         widget=forms.CheckboxSelectMultiple)
 
+    field_order = ('main_photo', 'more_photos', 'remove_photos', 'video_file', 'remove_video')
 
     class Meta:
         model = Product
@@ -149,6 +155,9 @@ class ProductForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
             self.fields['remove_photos'].queryset = self.instance.extra_images.all()
+            self.fields['main_photo'].label = 'Change the main photo'
+        if not self.instance.video:
+            del self.fields['remove_video']
 
     def clean_main_photo(self):
         upload = self.cleaned_data.get('main_photo')
@@ -157,6 +166,10 @@ class ProductForm(forms.ModelForm):
         if not self.instance.image:
             raise ValidationError('Add a photo. Furniture without one rarely sells.')
         return None
+
+    def clean_video_file(self):
+        upload = self.cleaned_data.get('video_file')
+        return clean_video(upload) if upload else None
 
     def clean_quantity(self):
         quantity = self.cleaned_data['quantity']
@@ -179,6 +192,10 @@ class ProductForm(forms.ModelForm):
             large, small = self.cleaned_data['main_photo']
             product.image.save(large.name, large, save=False)
             product.thumbnail.save(small.name, small, save=False)
+        if self.cleaned_data.get('video_file'):
+            product.video.save(self.cleaned_data['video_file'].name, self.cleaned_data['video_file'], save=False)
+        elif self.cleaned_data.get('remove_video'):
+            product.video = ''
         product.save()
         for old in self.cleaned_data.get('remove_photos') or []:
             old.delete()
@@ -253,3 +270,27 @@ class SaleForm(forms.Form):
         label='Who received the money?', required=False,
         choices=[('', 'Usual (consignment: Mjomba, online: the seller)'),
                  ('mjomba', 'Mjomba'), ('seller', 'The seller')])
+
+
+class OrderPaymentForm(forms.Form):
+    kind = forms.ChoiceField(label='What is it for?')
+    amount = forms.DecimalField(
+        label='Amount (KSh)', required=False, min_value=1, max_digits=10, decimal_places=2,
+        help_text='Leave empty to take everything that is left to pay after delivery.')
+    agreed = forms.BooleanField(label='The customer agreed to pay a deposit', required=False)
+    phone = PhoneField(label='M-Pesa phone', max_length=20, required=False)
+    receipt = forms.CharField(
+        label='M-Pesa code, if they already paid by Till or Send Money', max_length=15, required=False)
+    cash = forms.BooleanField(label='They paid in cash', required=False)
+
+    def __init__(self, *args, order, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['kind'].choices = [('delivery', 'Payment after delivery')]
+        self.fields['phone'].initial = order.customer_phone
+        if order.has_custom_item and not order.paid:
+            self.fields['kind'].choices += [('deposit', 'Deposit for a custom design')]
+        else:
+            del self.fields['agreed']
+
+    def clean(self):
+        return {'agreed': False, **super().clean()}

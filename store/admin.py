@@ -3,7 +3,7 @@ rules, so money records can be read here but not changed."""
 from django.contrib import admin
 
 from .models import (
-    AuditLog, Category, CustomerProfile, ListingPayment, Order, OrderItem, Product,
+    AuditLog, Category, CustomerProfile, ListingPayment, Order, OrderItem, OrderPayment, Product,
     ProductImage, Referral, Sale, SellerProfile,
 )
 
@@ -73,6 +73,13 @@ class OrderAdmin(ReadOnly, admin.ModelAdmin):
     list_filter = ('status', 'created_at')
     search_fields = ('reference', 'customer_name', 'customer_phone')
     inlines = [OrderItemInline]
+
+
+@admin.register(OrderPayment)
+class OrderPaymentAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ('order', 'kind', 'amount', 'status', 'mpesa_receipt_number', 'in_cash', 'created_at')
+    list_filter = ('kind', 'status')
+    search_fields = ('order__reference', 'mpesa_receipt_number', 'phone_number')
 
 
 @admin.register(Sale)

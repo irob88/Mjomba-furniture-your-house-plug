@@ -1,7 +1,7 @@
 import re
 
 CSP = ("default-src 'self'; img-src 'self' data: blob: https://res.cloudinary.com; "
-       "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://wa.me")
+       "media-src 'self' blob: https://res.cloudinary.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://wa.me")
 
 
 class SiteMiddleware:

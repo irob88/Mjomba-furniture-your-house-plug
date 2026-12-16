@@ -53,6 +53,7 @@ urlpatterns = [
     path('seller/new/', seller.product_edit, name='seller_product_new'),
     path('seller/<int:pk>/edit/', seller.product_edit, name='seller_product_edit'),
     path('seller/<int:pk>/pay/', seller.pay, name='seller_pay'),
+    path('seller/<int:pk>/pay/status/', seller.pay_status, name='seller_pay_status'),
     path('seller/<int:pk>/<slug:action>/', seller.product_action, name='seller_product_action'),
     path('mpesa/callback/<str:token>/', seller.mpesa_callback, name='mpesa_callback'),
 
@@ -67,6 +68,7 @@ urlpatterns = [
     path('dashboard/sellers/<int:pk>/', dashboard.seller_action, name='dash_seller_action'),
     path('dashboard/orders/', dashboard.orders, name='dash_orders'),
     path('dashboard/orders/<int:pk>/', dashboard.order_detail, name='dash_order'),
+    path('dashboard/orders/<int:pk>/pay-status/', dashboard.order_pay_status, name='dash_order_pay_status'),
     path('dashboard/sales/', dashboard.sales, name='dash_sales'),
     path('dashboard/sales/new/', dashboard.sale_new, name='dash_sale_new'),
     path('dashboard/sales/<int:pk>/settle/', dashboard.sale_settle, name='dash_sale_settle'),

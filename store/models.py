@@ -4,12 +4,21 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
+
+
+def video_storage():
+    """Cloudinary keeps videos apart from photos."""
+    if settings.CLOUDINARY_URL:
+        from cloudinary_storage.storage import VideoMediaCloudinaryStorage
+        return VideoMediaCloudinaryStorage()
+    return default_storage
 
 
 def unique_slug(model, text, pk=None, fallback='item'):
@@ -43,7 +52,7 @@ class ShopSettings(models.Model):
     email = models.EmailField(blank=True)
     payment_instructions = models.CharField(
         max_length=300, blank=True,
-        help_text='Shown to sellers paying a listing fee, e.g. "M-Pesa Till 123456, Mjomba Furniture"')
+        help_text='Shown to sellers and customers, e.g. "M-Pesa Till 123456, or Send Money to 0712 345 678"')
 
     listing_fee = models.DecimalField(
         'Listing fee (KSh)', max_digits=8, decimal_places=2, default=100,
@@ -148,6 +157,11 @@ class SellerProfile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     @property
+    def can_list(self):
+        """New sellers may prepare listings while we review them. Nothing shows until both are approved."""
+        return self.status in ('approved', 'pending')
+
+    @property
     def is_approved(self):
         return self.status == 'approved'
 
@@ -245,6 +259,7 @@ class Product(models.Model):
 
     image = models.ImageField(upload_to='products/')
     thumbnail = models.ImageField(upload_to='products/thumbs/', blank=True, editable=False)
+    video = models.FileField(upload_to='products/videos/', storage=video_storage, blank=True, editable=False)
 
     location = models.CharField(
         max_length=100,
@@ -297,6 +312,15 @@ class Product(models.Model):
 
     def get_absolute_url(self):
         return reverse('product_detail', args=[self.slug])
+
+    @property
+    def video_url(self):
+        """On Cloudinary, ask for an MP4 that every phone and browser can play."""
+        if not self.video:
+            return ''
+        return self.video.url.replace(
+            'http://res.cloudinary', 'https://res.cloudinary').replace(
+            '/video/upload/', '/video/upload/c_limit,w_1280,q_auto,f_mp4/')
 
     @property
     def card_image(self):
@@ -443,6 +467,10 @@ class ListingPayment(models.Model):
     class Meta:
         ordering = ['-created_at']
 
+    @property
+    def prompt_reference(self):
+        return f'LIST{self.pk}'
+
     def __str__(self):
         return f'{self.account_reference} - {self.status}'
 
@@ -479,6 +507,18 @@ class Order(models.Model):
     def total(self):
         return sum((i.subtotal for i in self.items.all()), Decimal(0))
 
+    @property
+    def paid(self):
+        return sum((p.amount for p in self.payments.all() if p.status == 'paid'), Decimal(0))
+
+    @property
+    def balance(self):
+        return max(Decimal(0), self.total - self.paid)
+
+    @property
+    def has_custom_item(self):
+        return any(i.product.availability_type == 'made-to-order' for i in self.items.all())
+
     def __str__(self):
         return self.reference
 
@@ -499,6 +539,37 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f'{self.quantity} x {self.product_name}'
+
+
+class OrderPayment(models.Model):
+    """Money from a customer: a deposit on a custom design, or the payment after delivery."""
+
+    KIND_CHOICES = [('deposit', 'Deposit'), ('delivery', 'Payment after delivery')]
+
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='payments')
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('1'))])
+    phone_number = models.CharField(max_length=20)
+    status = models.CharField(max_length=20, choices=ListingPayment.STATUS_CHOICES, default='pending')
+    merchant_request_id = models.CharField(max_length=100, blank=True)
+    checkout_request_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    mpesa_receipt_number = models.CharField(max_length=30, unique=True, null=True, blank=True)
+    in_cash = models.BooleanField(default=False)
+    result_description = models.TextField(blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    @property
+    def prompt_reference(self):
+        return f'ORDER{self.order_id}'
+
+    def __str__(self):
+        return f'{self.order} - {self.get_kind_display()} KSh {self.amount}'
 
 
 class Sale(models.Model):

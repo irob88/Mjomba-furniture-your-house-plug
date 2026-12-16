@@ -8,6 +8,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth.models import Group, User
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import connection
@@ -153,6 +154,94 @@ class Stock(Base, TestCase):
         with self.assertRaises(services.RuleError):
             services.complete_order(order, self.admin)
         self.assertEqual(Sale.objects.count(), 1)
+
+
+@FAST
+class CustomerPayments(Base, TestCase):
+
+    def confirmed(self, **kw):
+        p = self.product(price=20000, **kw)
+        return services.confirm_order(self.order({p.pk: 1}), self.admin)
+
+    def take(self, order, kind, amount=None, receipt='', **kw):
+        return services.record_order_payment(order, kind, amount and Decimal(amount), self.admin, receipt, **kw)
+
+    def test_deposit_only_for_custom_designs_and_only_if_agreed(self):
+        with self.assertRaisesMessage(services.RuleError, 'only for made-to-order'):
+            self.take(self.confirmed(), 'deposit', 5000, 'AAAA1111', agreed=True)
+        custom = self.confirmed(name='Custom', availability_type='made-to-order')
+        with self.assertRaisesMessage(services.RuleError, 'agreed'):
+            self.take(custom, 'deposit', 5000, 'AAAA1111')
+        self.take(custom, 'deposit', 5000, 'AAAA1111', agreed=True)
+        self.assertEqual((custom.paid, custom.balance), (5000, 15000))
+        self.take(custom, 'delivery', None, cash=True)
+        custom = Order.objects.get(pk=custom.pk)
+        self.assertEqual(custom.balance, 0)
+        with self.assertRaises(services.RuleError):
+            self.take(custom, 'delivery', 1, cash=True)
+        services.complete_order(custom, self.admin)
+
+    def test_customer_sees_how_to_pay_only_once_confirmed(self):
+        ShopSettings.objects.update_or_create(pk=1, defaults={'payment_instructions': 'Till 123'})
+        buyer = self.user('buyer', '254722000222')
+        order = self.order({self.product().pk: 1}, user=buyer)
+        self.client.force_login(buyer)
+        page = self.client.get(f'/order/{order.reference}/')
+        self.assertContains(page, 'One last step')
+        self.assertNotContains(page, 'Till 123')
+        services.confirm_order(order, self.admin)
+        page = self.client.get(f'/order/{order.reference}/')
+        self.assertNotContains(page, 'One last step')
+        self.assertContains(page, 'Till 123')
+
+    def test_no_money_before_confirming_or_above_the_balance(self):
+        with self.assertRaises(services.RuleError):
+            self.take(self.order({self.product('X').pk: 1}), 'delivery', cash=True)
+        with self.assertRaises(services.RuleError):
+            self.take(self.confirmed(), 'delivery', 20001, cash=True)
+
+    def test_refused_record_leaves_nothing_behind(self):
+        order = self.confirmed()
+        with self.assertRaises(services.RuleError):
+            self.take(order, 'delivery', receipt='bad')
+        self.assertEqual(order.payments.count(), 0)
+
+    def test_a_code_pays_once_across_the_whole_site(self):
+        item = self.product('L', ownership='external-online')
+        services.confirm_listing_payment(services.start_listing_payment(item, '0711000111'), 'SFK7X2Y9QP', self.admin)
+        with self.assertRaisesMessage(services.RuleError, 'already used'):
+            self.take(self.confirmed(), 'delivery', receipt='SFK7X2Y9QP')
+
+    def test_paid_or_custom_orders_do_not_run_out_of_time(self):
+        self.assertIsNone(self.confirmed(name='C', availability_type='made-to-order').reserved_until)
+        order = self.confirmed()
+        self.assertIsNotNone(order.reserved_until)
+        self.take(order, 'delivery', 100, cash=True)
+        order.refresh_from_db()
+        self.assertIsNone(order.reserved_until)
+
+    def test_money_we_collected_is_owed_to_the_seller(self):
+        order = self.confirmed(ownership='external-online')
+        self.take(order, 'delivery', cash=True)
+        sale = services.complete_order(order, self.admin)[0]
+        self.assertEqual((sale.money_received_by, sale.amount_to_settle), ('mjomba', 17000))
+
+    def test_prompt_from_the_dashboard(self):
+        order = self.confirmed(availability_type='made-to-order')
+        url = f'/dashboard/orders/{order.pk}/'
+        self.client.force_login(self.admin)
+        with mock.patch.dict(mpesa.CONF, KEYS), mock.patch.object(
+                mpesa, '_post', return_value={'ResponseCode': '0', 'CheckoutRequestID': 'ws_o'}) as sent:
+            self.client.post(url, {'action': 'prompt', 'kind': 'deposit', 'amount': 5000, 'agreed': 'on'})
+            self.assertEqual(sent.call_args[0][1]['Amount'], 5000)
+            self.assertContains(self.client.get(url), 'data-pay-status')
+            sent.return_value = {'ResultCode': '0'}
+            self.assertEqual(self.client.get(url + 'pay-status/').json()['status'], 'paid')
+            body = {'Body': {'stkCallback': {'CheckoutRequestID': 'ws_o', 'ResultCode': 0, 'CallbackMetadata': {
+                'Item': [{'Name': 'MpesaReceiptNumber', 'Value': 'SFKORDER1'}]}}}}
+            self.client.post('/mpesa/callback/secret/', json.dumps(body), 'application/json')
+        self.assertEqual(order.payments.get().mpesa_receipt_number, 'SFKORDER1')
+        self.assertContains(self.client.get(url), 'Left to pay KSh 15,000')
 
 
 @FAST
@@ -358,6 +447,10 @@ class Accounts(Base, TestCase):
         self.client.post('/accounts/seller/', {**self.details, 'business_name': 'Ann Beds', 'location': 'Ruiru'})
         seller = SellerProfile.objects.get()
         self.assertEqual(seller.status, 'pending')
+        self.assertContains(self.client.get('/seller/'), 'Post your first item')
+        page = self.client.get('/seller/new/').content.decode()
+        self.assertTrue(0 < page.index('name="main_photo"') < page.index('name="video_file"') < page.index('name="name"'))
+        services.set_seller_status(seller, 'rejected', self.admin)
         self.assertRedirects(self.client.get('/seller/new/'), '/seller/')
 
     def test_login_locks_after_ten_wrong_tries_even_for_admin(self):
@@ -393,6 +486,32 @@ class SellerArea(Base, TestCase):
         self.client.post(f'/seller/{p.pk}/edit/', self.form(price=9, status='available', main_photo=''))
         p.refresh_from_db()
         self.assertEqual((p.status, p.price), ('pending', 9))
+
+    def test_new_seller_posts_but_nothing_shows_before_approval(self):
+        seller = self.seller(status='pending')
+        self.client.force_login(seller.user)
+        self.client.post('/seller/new/', self.form())
+        p = Product.objects.get()
+        with self.assertRaises(services.RuleError):
+            services.approve_listing(p, self.admin)
+        self.assertNotIn(p, Product.objects.public())
+        services.set_seller_status(seller, 'approved', self.admin)
+        services.approve_listing(p, self.admin)
+        self.assertIn(p, Product.objects.public())
+
+    def test_video(self):
+        self.client.force_login(self.seller().user)
+        clip = SimpleUploadedFile('x.exe', b'\x00\x00\x00\x18ftypmp42' + b'0' * 50)
+        self.client.post('/seller/new/', self.form(video_file=clip))
+        p = Product.objects.get()
+        self.assertTrue(p.video.name.endswith('.mp4'))
+        self.assertContains(self.client.get(p.get_absolute_url()), '<video')
+        self.client.post(f'/seller/{p.pk}/edit/', self.form(main_photo='', remove_video='on'))
+        p.refresh_from_db()
+        self.assertFalse(p.video)
+        for bad in (b'<script>alert(1)</script>', b'\x00\x00\x00\x18ftypheic0000'):
+            page = self.client.post('/seller/new/', self.form(video_file=SimpleUploadedFile('x.mp4', bad)))
+            self.assertIn('video_file', page.context['form'].errors)
 
     def test_bad_uploads_are_refused(self):
         self.client.force_login(self.seller().user)
@@ -438,27 +557,65 @@ class Mpesa(Base, TestCase):
             self.client.post(f'/seller/{self.item.pk}/pay/', {'phone': '0711000111'})
         self.client.logout()
 
-    def call(self, token='secret', code=0, amount=100, paid=True):
+    def call(self, token='secret', code=0, amount=100, answer='0'):
         body = {'Body': {'stkCallback': {'CheckoutRequestID': 'ws_1', 'ResultCode': code, 'ResultDesc': 'x',
                 'CallbackMetadata': {'Item': [{'Name': 'Amount', 'Value': amount},
                                               {'Name': 'MpesaReceiptNumber', 'Value': 'SFK7X2Y9QP'}]}}}}
-        with mock.patch.object(mpesa, 'really_paid', return_value=paid):
+        with self.safaricom(answer):
             response = self.client.post(f'/mpesa/callback/{token}/', json.dumps(body), 'application/json')
         return response.status_code, ListingPayment.objects.get().status
+
+    def safaricom(self, answer):
+        if answer is None:
+            return mock.patch.object(mpesa, '_post', side_effect=mpesa.MpesaError('busy'))
+        return mock.patch.object(mpesa, '_post', return_value={'ResultCode': answer})
+
+    def poll(self, answer):
+        cache.clear()
+        self.client.force_login(self.item.seller.user)
+        with self.safaricom(answer):
+            return self.client.get(f'/seller/{self.item.pk}/pay/status/').json()['status']
 
     def test_paid(self):
         self.assertEqual(self.call(), (200, 'paid'))
         self.assertIn(self.item, Product.objects.public())
         self.assertEqual(self.call(), (200, 'paid'))
 
+    def test_page_detects_payment_without_the_callback(self):
+        self.assertEqual([self.poll(None), self.poll('4999')], ['pending', 'pending'])
+        self.assertNotIn(self.item, Product.objects.public())
+        self.assertEqual(self.poll('0'), 'paid')
+        self.assertContains(self.client.get(f'/seller/{self.item.pk}/pay/'), 'Payment received')
+        self.item.refresh_from_db()
+        until = self.item.listing_expires_at
+        self.call()                         # the late callback only adds the receipt
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.listing_expires_at, ListingPayment.objects.get().mpesa_receipt_number),
+                         (until, 'SFK7X2Y9QP'))
+
+    def test_seller_sees_why_it_failed_and_can_retry(self):
+        self.assertEqual(self.poll('1032'), 'failed')
+        self.assertContains(self.client.get(f'/seller/{self.item.pk}/pay/'), 'cancelled on the phone')
+        services.start_listing_payment(self.item, '0711000111')
+
+    def test_only_the_owner_can_ask(self):
+        self.client.force_login(self.seller('rival').user)
+        self.assertEqual(self.client.get(f'/seller/{self.item.pk}/pay/status/').status_code, 404)
+
     def test_forged_underpaid_or_unconfirmed_never_activates(self):
         self.assertEqual(self.call(token='guess'), (404, 'pending'))
         self.assertEqual(self.call(amount=1), (200, 'pending'))
-        self.assertEqual(self.call(paid=False), (200, 'pending'))
+        self.assertEqual(self.call(answer=None), (200, 'pending'))
         self.assertNotIn(self.item, Product.objects.public())
+        self.assertEqual(self.call(answer='1032'), (200, 'failed'))
 
-    def test_customer_cancelled(self):
-        self.assertEqual(self.call(code=1032), (200, 'failed'))
+    def test_till_and_send_money_still_work_with_prompts_on(self):
+        self.poll('1032')
+        self.assertContains(self.client.get(f'/seller/{self.item.pk}/pay/'), 'Paid by Till or Send Money')
+        self.client.post(f'/seller/{self.item.pk}/pay/', {'phone': '0711000111', 'code': 'SFKMANUAL1'})
+        payment = self.item.listing_payments.first()
+        self.assertEqual((payment.status, payment.claimed_receipt, payment.checkout_request_id),
+                         ('pending', 'SFKMANUAL1', None))
 
     def test_rubbish_is_ignored(self):
         for body in ('x', '[]', '{"Body": 1}'):

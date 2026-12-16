@@ -3,7 +3,7 @@
 <noscript><div class="note warn">The cart needs JavaScript. You can also order by calling {{ shop.phone }}.</div></noscript>
 <div id="cart-full" class="cart-layout" hidden>
 <div><div id="cart-lines" data-url="{% url 'cart_data' %}" aria-live="polite"></div><div class="total"><span>Total</span><span id="cart-total"></span></div><p class="muted small">Delivery is agreed with you on WhatsApp and is not included.</p></div>
-<form method="post" class="panel" data-once>{% csrf_token %}<h2>Send your enquiry</h2><input type="hidden" name="lines" id="cart-input">{% include 'store/_form.html' %}<button class="btn wide">Continue to WhatsApp</button><p class="small muted">You do not pay here. We confirm stock, price and delivery with you first.</p></form>
+<form method="post" class="panel" data-once>{% csrf_token %}<h2>Send your enquiry</h2><input type="hidden" name="lines" id="cart-input">{% include 'store/_form.html' %}<button class="btn wide">Continue to WhatsApp</button><p class="small muted">You pay after delivery. For a custom design, you can agree a deposit with us first.</p></form>
 </div>
 <div id="cart-empty" class="empty" hidden><h2>Your cart is empty</h2><p>Add a few things you like and send them all in one message.</p><a class="btn" href="{% url 'catalogue' %}">See all furniture</a></div>
 </div>{% endblock %}
