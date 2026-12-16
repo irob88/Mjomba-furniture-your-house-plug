@@ -292,6 +292,25 @@ class Listings(Base, TestCase):
         self.assertAlmostEqual(second.listing_expires_at, timezone.now() + timedelta(days=5),
                                delta=timedelta(minutes=1))
 
+    def test_seller_chooses_5_or_10_days(self):
+        seller = self.seller()
+        self.client.force_login(seller.user)
+        for plan, fee, days in (('short', 100, 5), ('long', 200, 10)):
+            p = self.product(plan, ownership='external-online', seller=seller, status='awaiting-payment',
+                             listing_expires_at=None)
+            page = self.client.get(f'/seller/{p.pk}/pay/')
+            self.assertContains(page, 'KSh 200')
+            self.client.post(f'/seller/{p.pk}/pay/', {
+                'phone': '0711000111', 'code': 'SFKPLAN' + plan, 'plan': plan, 'amount': 1})
+            payment = p.listing_payments.get()
+            self.assertEqual((payment.amount, payment.listing_days), (fee, days))
+            services.confirm_listing_payment(payment, payment.claimed_receipt, self.admin)
+            p.refresh_from_db()
+            self.assertAlmostEqual(p.listing_expires_at, timezone.now() + timedelta(days=days),
+                                   delta=timedelta(minutes=1))
+        self.client.post(f'/seller/{p.pk}/pay/', {'phone': '0711000111', 'code': 'SFKPLANBAD', 'plan': 'free'})
+        self.assertEqual(p.listing_payments.count(), 1)
+
     def test_expires_by_itself_and_renews(self):
         p = self.product(ownership='external-online', listing_expires_at=timezone.now() - timedelta(seconds=1))
         self.assertNotIn(p, Product.objects.public())
@@ -527,7 +546,7 @@ class SellerArea(Base, TestCase):
     def test_manual_payment(self):
         p = self.product(ownership='external-online', status='awaiting-payment', listing_expires_at=None)
         self.client.force_login(p.seller.user)
-        self.client.post(f'/seller/{p.pk}/pay/', {'phone': '0711000111', 'code': 'sfk7x2y9qp'})
+        self.client.post(f'/seller/{p.pk}/pay/', {'phone': '0711000111', 'plan': 'short', 'code': 'sfk7x2y9qp'})
         pay = ListingPayment.objects.get()
         self.assertEqual((pay.status, pay.claimed_receipt), ('pending', 'SFK7X2Y9QP'))
         self.assertNotIn(p, Product.objects.public())
@@ -550,7 +569,7 @@ class Mpesa(Base, TestCase):
         self.item = self.product(ownership='external-online', status='awaiting-payment', listing_expires_at=None)
         self.client.force_login(self.item.seller.user)
         with mock.patch.object(mpesa, '_post', return_value={'ResponseCode': '0', 'CheckoutRequestID': 'ws_1'}):
-            self.client.post(f'/seller/{self.item.pk}/pay/', {'phone': '0711000111'})
+            self.client.post(f'/seller/{self.item.pk}/pay/', {'phone': '0711000111', 'plan': 'short'})
         self.client.logout()
 
     def call(self, token='secret', code=0, amount=100, answer='0'):
@@ -608,10 +627,19 @@ class Mpesa(Base, TestCase):
     def test_till_and_send_money_still_work_with_prompts_on(self):
         self.poll('1032')
         self.assertContains(self.client.get(f'/seller/{self.item.pk}/pay/'), 'Paid by Till or Send Money')
-        self.client.post(f'/seller/{self.item.pk}/pay/', {'phone': '0711000111', 'code': 'SFKMANUAL1'})
+        self.client.post(f'/seller/{self.item.pk}/pay/', {'phone': '0711000111', 'plan': 'short', 'code': 'SFKMANUAL1'})
         payment = self.item.listing_payments.first()
         self.assertEqual((payment.status, payment.claimed_receipt, payment.checkout_request_id),
                          ('pending', 'SFKMANUAL1', None))
+
+    def test_prompt_asks_for_the_chosen_price(self):
+        self.poll('1032')
+        with mock.patch.object(mpesa, '_post', return_value={'ResponseCode': '0', 'CheckoutRequestID': 'ws_2'}) as sent:
+            self.client.post(f'/seller/{self.item.pk}/pay/', {'phone': '0711000111', 'plan': 'long'})
+        self.assertEqual(sent.call_args[0][1]['Amount'], 200)
+        self.assertEqual(self.poll('0'), 'paid')
+        self.item.refresh_from_db()
+        self.assertGreater(self.item.listing_expires_at, timezone.now() + timedelta(days=9, hours=23))
 
     def test_rubbish_is_ignored(self):
         for body in ('x', '[]', '{"Body": 1}'):

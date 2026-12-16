@@ -120,7 +120,8 @@ def pay(request, seller, pk):
             elif 'check' in request.POST and pending and pending.checkout_request_id:
                 mpesa.check(pending)
             elif mpesa.enabled() and 'code' not in request.POST:
-                payment = services.start_listing_payment(product, request.POST.get('phone'))
+                payment = services.start_listing_payment(
+                    product, request.POST.get('phone'), request.POST.get('plan'))
                 try:
                     mpesa.send_prompt(payment, callback_url(request))
                 except mpesa.MpesaError as error:
@@ -130,7 +131,8 @@ def pay(request, seller, pk):
                 code = request.POST.get('code', '').strip().upper()[:30]
                 if not (code.isalnum() and 8 <= len(code) <= 15):
                     raise services.RuleError('Enter the M-Pesa confirmation code from your SMS.')
-                payment = services.start_listing_payment(product, request.POST.get('phone'))
+                payment = services.start_listing_payment(
+                    product, request.POST.get('phone'), request.POST.get('plan'))
                 payment.claimed_receipt = code
                 payment.save(update_fields=['claimed_receipt'])
                 messages.success(request, 'Thank you. Your listing goes live once we have checked the payment.')

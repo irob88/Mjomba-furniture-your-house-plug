@@ -122,7 +122,9 @@ img { max-width: 100%; display: block; }
 label, .label { display: block; font-weight: 600; margin-bottom: .3rem; }
 input:not([type=checkbox]):not([type=radio]), select, textarea { width: 100%; min-height: 46px; padding: .6rem .8rem; border: 1.5px solid #8b8391; border-radius: var(--radius); font: inherit; color: inherit; background: #fff; }
 input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--purple); vertical-align: -4px; margin-right: .4rem; }
-.field { margin-bottom: 1.15rem; } .field .help { font-size: .875rem; color: var(--soft); margin-top: .3rem; } .field .help ul, .errorlist { margin: 0; padding-left: 1.1rem; }
+.field { margin-bottom: 1.15rem; } .plans { border: 0; padding: 0; margin: 0 0 1.15rem; display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .plans legend { padding: 0; }
+.plans label { display: flex; gap: .6rem; align-items: center; background: #fff; border: 1.5px solid #8b8391; border-radius: var(--radius); padding: .7rem .9rem; margin: 0; font-weight: 400; cursor: pointer; } .plans label:has(:checked) { border-color: var(--purple); background: var(--lilac); box-shadow: inset 0 0 0 1px var(--purple); } .plans input { width: 20px; height: 20px; accent-color: var(--purple); flex: none; margin: 0; }
+.field .help { font-size: .875rem; color: var(--soft); margin-top: .3rem; } .field .help ul, .errorlist { margin: 0; padding-left: 1.1rem; }
 .errorlist { color: var(--bad); font-weight: 600; font-size: .92rem; list-style: none; padding: 0; margin-top: .3rem; }
 .field.bad input, .field.bad select, .field.bad textarea { border-color: var(--bad); }
 .note { padding: .85rem 1rem; border-radius: var(--radius); background: #fff; margin-bottom: 1rem; overflow-wrap: anywhere; } .note p:last-child { margin: 0; }

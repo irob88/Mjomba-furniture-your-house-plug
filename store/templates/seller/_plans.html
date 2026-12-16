@@ -1,0 +1,1 @@
+<fieldset class="plans"><legend class="label">How long should it stay up?</legend>{% for code, price, days in shop.plans %}<label><input type="radio" name="plan" value="{{ code }}" required {% if forloop.first %}checked{% endif %}><span><strong>{{ days }} days</strong><br>KSh {{ price|floatformat:"-2g" }}</span></label>{% endfor %}</fieldset>

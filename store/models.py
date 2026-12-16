@@ -60,6 +60,11 @@ class ShopSettings(models.Model):
         help_text='Between KSh 100 and KSh 200 per product')
     listing_days = models.PositiveIntegerField(
         'Days a paid listing stays up', default=5, validators=[MinValueValidator(1)])
+    long_listing_fee = models.DecimalField(
+        'Longer listing fee (KSh)', max_digits=8, decimal_places=2, default=200,
+        validators=[MinValueValidator(100), MaxValueValidator(1000)])
+    long_listing_days = models.PositiveIntegerField(
+        'Days a longer listing stays up', default=10, validators=[MinValueValidator(1)])
     free_listing_hours = models.PositiveIntegerField(
         'Hours a new seller\'s free listing stays up', default=24, validators=[MinValueValidator(1)])
 
@@ -87,6 +92,12 @@ class ShopSettings(models.Model):
     def save(self, *args, **kwargs):
         self.pk = 1
         super().save(*args, **kwargs)
+
+    @property
+    def plans(self):
+        """What a seller can choose: (code, price, days)."""
+        return [('short', self.listing_fee, self.listing_days),
+                ('long', self.long_listing_fee, self.long_listing_days)]
 
     @classmethod
     def load(cls):

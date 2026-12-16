@@ -106,7 +106,7 @@ def reject_listing(product, actor, note=''):
 
 
 @transaction.atomic
-def start_listing_payment(product, phone):
+def start_listing_payment(product, phone, plan='short'):
     product = Product.objects.select_for_update().get(pk=product.pk)
     if product.status not in ('awaiting-payment', 'available') or not product.is_external:
         raise RuleError('This listing must be approved before you pay for it.')
@@ -117,10 +117,13 @@ def start_listing_payment(product, phone):
         raise RuleError('Enter a valid Kenyan phone number, for example 0712 345 678.')
     if product.listing_payments.filter(status='pending').exists():
         raise RuleError('A payment for this listing is already being checked.')
-    shop = ShopSettings.load()
+    # The price comes from the settings, never from the seller's browser.
+    chosen = next((p for p in ShopSettings.load().plans if p[0] == plan), None)
+    if not chosen:
+        raise RuleError('Choose how long you want your item to stay up.')
     return ListingPayment.objects.create(
-        seller=product.seller, product=product, amount=shop.listing_fee,
-        listing_days=shop.listing_days, phone_number=phone)
+        seller=product.seller, product=product, amount=chosen[1],
+        listing_days=chosen[2], phone_number=phone)
 
 
 def receipt_used(receipt):
