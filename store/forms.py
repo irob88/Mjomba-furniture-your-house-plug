@@ -237,6 +237,9 @@ class StaffProductForm(ProductForm):
 
     def clean(self):
         data = super().clean()
+        # Items added in bulk wait, hidden, at KSh 1 until someone types the real price.
+        if data.get('status') == 'available' and data.get('price') is not None and data['price'] <= 1:
+            self.add_error('price', 'Type the real price before showing this item to customers.')
         external = data.get('ownership') != 'business-owned'
         if external and data.get('status') == 'available' and not self.instance.listing_active:
             # Straight into the normal queue instead of quietly going nowhere.

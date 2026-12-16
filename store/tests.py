@@ -157,6 +157,22 @@ class Stock(Base, TestCase):
 
 
 @FAST
+class UnpricedItems(Base, TestCase):
+
+    def test_cannot_go_live_until_priced(self):
+        p = self.product('Bulk', price=1, status='inactive')
+        self.client.force_login(self.admin)
+        data = {'name': 'Bulk', 'category': p.category_id, 'description': 'x', 'price': 1, 'quantity': 1,
+                'condition': 'new', 'availability_type': 'made-to-order', 'location': 'Nairobi',
+                'ownership': 'business-owned', 'status': 'available'}
+        url = f'/dashboard/products/{p.pk}/'
+        self.assertContains(self.client.post(url, data), 'Type the real price')
+        self.assertFalse(Product.objects.public().filter(pk=p.pk).exists())
+        self.client.post(url, {**data, 'price': 9000})
+        self.assertTrue(Product.objects.public().filter(pk=p.pk).exists())
+
+
+@FAST
 class CustomerPayments(Base, TestCase):
 
     def confirmed(self, **kw):
