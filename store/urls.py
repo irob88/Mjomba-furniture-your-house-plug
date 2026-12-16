@@ -68,7 +68,6 @@ urlpatterns = [
     path('dashboard/sellers/<int:pk>/', dashboard.seller_action, name='dash_seller_action'),
     path('dashboard/orders/', dashboard.orders, name='dash_orders'),
     path('dashboard/orders/<int:pk>/', dashboard.order_detail, name='dash_order'),
-    path('dashboard/orders/<int:pk>/pay-status/', dashboard.order_pay_status, name='dash_order_pay_status'),
     path('dashboard/sales/', dashboard.sales, name='dash_sales'),
     path('dashboard/sales/new/', dashboard.sale_new, name='dash_sale_new'),
     path('dashboard/sales/<int:pk>/settle/', dashboard.sale_settle, name='dash_sale_settle'),

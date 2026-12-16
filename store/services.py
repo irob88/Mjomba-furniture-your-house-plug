@@ -308,18 +308,13 @@ def release_expired_orders():
 
 # ------------------------------------------------------ customers' payments
 
-PROMPT_LIMIT = 250000       # the most M-Pesa moves in one payment
-
-
 @transaction.atomic
-def start_order_payment(order, kind, amount, actor, phone='', agreed=False, prompt=False):
-    """Customers pay after delivery. A deposit is only for custom designs, and only
-    when the customer is happy to pay one."""
+def record_order_payment(order, kind, amount, actor, receipt='', cash=False, agreed=False):
+    """Customers pay after delivery, by Till, Send Money or cash, and staff record it.
+    A deposit is only for custom designs, and only when the customer is happy to pay one."""
     order = Order.objects.select_for_update().get(pk=order.pk)
     if order.status != 'confirmed':
         raise RuleError('Confirm the order before taking any money.')
-    if order.payments.filter(status='pending').exists():
-        raise RuleError('A payment for this order is already being checked.')
     balance = order.balance
     if balance <= 0:
         raise RuleError('This order is already fully paid.')
@@ -336,62 +331,19 @@ def start_order_payment(order, kind, amount, actor, phone='', agreed=False, prom
             raise RuleError(f'The most left to pay is KSh {balance:,.0f}.')
     else:
         raise RuleError('Choose a deposit or a payment after delivery.')
-    if prompt and (amount != int(amount) or amount > PROMPT_LIMIT):
-        raise RuleError('An M-Pesa prompt needs whole shillings, up to KSh 250,000.')
-    phone = normalise_phone(phone or order.customer_phone)
-    if not phone:
-        raise RuleError('Enter a valid Kenyan phone number.')
-    return OrderPayment.objects.create(
-        order=order, kind=kind, amount=amount, phone_number=phone, recorded_by=actor)
-
-
-@transaction.atomic
-def confirm_order_payment(payment, receipt='', actor=None, by_mpesa=False, cash=False):
-    payment = OrderPayment.objects.select_for_update().get(pk=payment.pk)
-    receipt = (receipt or '').strip().upper()
-    if payment.status == 'paid':
-        if by_mpesa and receipt and not payment.mpesa_receipt_number:
-            payment.mpesa_receipt_number = receipt[:30]
-            payment.save(update_fields=['mpesa_receipt_number'])
-        return payment
-    if payment.status != 'pending':
-        raise RuleError('This payment was already closed.')
-    if not cash and not (by_mpesa and not receipt) and not re.fullmatch(r'[A-Z0-9]{8,15}', receipt):
+    receipt = '' if cash else (receipt or '').strip().upper()
+    if not cash and not re.fullmatch(r'[A-Z0-9]{8,15}', receipt):
         raise RuleError('Enter the M-Pesa confirmation code, or choose cash.')
     if receipt and receipt_used(receipt):
         raise RuleError('That M-Pesa code was already used for another payment.')
-    payment.status, payment.paid_at, payment.in_cash = 'paid', timezone.now(), cash
-    payment.mpesa_receipt_number = None if cash else receipt or None
-    payment.save()
+    payment = OrderPayment.objects.create(
+        order=order, kind=kind, amount=amount, in_cash=cash,
+        mpesa_receipt_number=receipt or None, recorded_by=actor)
     # A customer who has paid something keeps their order, however long it takes.
-    Order.objects.filter(pk=payment.order_id).update(reserved_until=None)
-    how = 'cash' if cash else 'by M-Pesa' if by_mpesa else f'by hand, {receipt}'
-    log(actor, f'{payment.get_kind_display()} received', payment.order, f'KSh {payment.amount}, {how}')
+    order.reserved_until = None
+    order.save(update_fields=['reserved_until'])
+    log(actor, f'{payment.get_kind_display()} received', order, f'KSh {amount}, {receipt or "cash"}')
     return payment
-
-
-@transaction.atomic
-def record_order_payment(order, kind, amount, actor, receipt='', cash=False, agreed=False):
-    """Money that came by Till or in cash, typed in by staff."""
-    payment = start_order_payment(order, kind, amount, actor, agreed=agreed)
-    return confirm_order_payment(payment, receipt, actor, cash=cash)
-
-
-def confirm_payment(payment, receipt=''):
-    """What M-Pesa confirms: a seller's listing fee or a customer's payment."""
-    act = confirm_order_payment if isinstance(payment, OrderPayment) else confirm_listing_payment
-    return act(payment, receipt, by_mpesa=True)
-
-
-@transaction.atomic
-def fail_payment(payment, reason):
-    if not isinstance(payment, OrderPayment):
-        return close_listing_payment(payment, 'failed', None, reason)
-    payment = OrderPayment.objects.select_for_update().get(pk=payment.pk)
-    if payment.status != 'pending':
-        raise RuleError('This payment was already closed.')
-    payment.status, payment.result_description = 'failed', reason[:500]
-    payment.save(update_fields=['status', 'result_description'])
 
 
 # ------------------------------------------------------------------ sales
@@ -448,8 +400,6 @@ def complete_order(order, actor, money=None):
     order = Order.objects.select_for_update().get(pk=order.pk)
     if order.status != 'confirmed':
         raise RuleError('Confirm the order before completing it.')
-    if order.payments.filter(status='pending').exists():
-        raise RuleError('A payment is still being checked. Wait for the answer first.')
     if not money and order.paid:
         money = 'mjomba'                 # the customer has been paying us, not the seller
     _release(order)                      # swap the hold for a real sale

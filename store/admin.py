@@ -77,9 +77,9 @@ class OrderAdmin(ReadOnly, admin.ModelAdmin):
 
 @admin.register(OrderPayment)
 class OrderPaymentAdmin(ReadOnly, admin.ModelAdmin):
-    list_display = ('order', 'kind', 'amount', 'status', 'mpesa_receipt_number', 'in_cash', 'created_at')
-    list_filter = ('kind', 'status')
-    search_fields = ('order__reference', 'mpesa_receipt_number', 'phone_number')
+    list_display = ('order', 'kind', 'amount', 'mpesa_receipt_number', 'in_cash', 'created_at')
+    list_filter = ('kind',)
+    search_fields = ('order__reference', 'mpesa_receipt_number')
 
 
 @admin.register(Sale)

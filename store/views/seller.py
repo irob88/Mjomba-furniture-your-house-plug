@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from .. import mpesa, services
 from ..forms import SellerProductForm
-from ..models import ListingPayment, OrderPayment
+from ..models import ListingPayment
 
 logger = logging.getLogger(__name__)
 
@@ -163,18 +163,15 @@ def mpesa_callback(request, token):
         return HttpResponseNotFound()
     try:
         result = json.loads(request.body)['Body']['stkCallback']
-        wanted = {'checkout_request_id': str(result['CheckoutRequestID'])}
-        payment = (ListingPayment.objects.filter(**wanted).first()
-                   or OrderPayment.objects.get(**wanted))
+        payment = ListingPayment.objects.get(checkout_request_id=str(result['CheckoutRequestID']))
         items = {i['Name']: i.get('Value') for i in (result.get('CallbackMetadata') or {}).get('Item', [])}
         code = str(result['ResultCode'])
-    except (ValueError, KeyError, TypeError, AttributeError, OrderPayment.DoesNotExist):
+    except (ValueError, KeyError, TypeError, AttributeError, ListingPayment.DoesNotExist):
         logger.warning('M-Pesa callback did not match a payment')
         return JsonResponse({'ResultCode': 0, 'ResultDesc': 'Received'})
     if payment.status == 'pending':
-        if isinstance(payment, ListingPayment):
-            payment.callback_payload, payment.result_code = result, code[:20]
-            payment.save(update_fields=['callback_payload', 'result_code'])
+        payment.callback_payload, payment.result_code = result, code[:20]
+        payment.save(update_fields=['callback_payload', 'result_code'])
         try:
             full = float(items.get('Amount') or payment.amount) >= float(payment.amount)
         except (TypeError, ValueError):
@@ -185,5 +182,5 @@ def mpesa_callback(request, token):
             logger.warning('M-Pesa payment %s needs a manual check: wrong amount', payment.pk)
     elif payment.status == 'paid' and code == '0':
         # We already had the answer. Keep the receipt number that came with this.
-        services.confirm_payment(payment, str(items.get('MpesaReceiptNumber') or ''))
+        services.confirm_listing_payment(payment, str(items.get('MpesaReceiptNumber') or ''), by_mpesa=True)
     return JsonResponse({'ResultCode': 0, 'ResultDesc': 'Received'})

@@ -18,7 +18,7 @@ Setting up on a new computer: create a virtual environment, run `pip install -r 
 |---|---|
 | Order | An order is an enquiry. It holds no stock until staff confirm it. |
 | Confirm | Holds the stock for 48 hours, then gives it back automatically. |
-| Payment | Customers pay after delivery. Custom designs can have a deposit if the customer agrees. Take either from the order's page. |
+| Payment | Customers pay after delivery. Custom designs can have a deposit if the customer agrees. Staff record both on the order's page. Customers are never sent M-Pesa prompts. |
 | Record sale | Takes the stock, works out the commission and creates any referral reward. |
 | Outside sellers | Approved once. Every new or edited listing is approved too. |
 | Listing fee | First listing free for 24 hours, then KSh 100 to 200 for 5 days. |
@@ -42,7 +42,7 @@ One test needs PostgreSQL (two people buying the last item). It is skipped on SQ
 
 Render deletes uploaded files on every deploy, so do not skip `CLOUDINARY_URL`. Photos uploaded before Cloudinary was connected must be uploaded again.
 
-## Automatic M-Pesa
+## Automatic M-Pesa for sellers' listing fees
 
 Off until every `MPESA_...` value is set. Until then sellers type their M-Pesa code and Finance checks it in Dashboard > Listing fees. A Till or Paybill is required. Safaricom cannot send prompts for a personal number. With a Till, set `MPESA_TRANSACTION_TYPE=CustomerBuyGoodsOnline`, `MPESA_SHORTCODE` to the store number and `MPESA_PARTY_B` to the till number. The automatic path has been tested only against a simulated M-Pesa, so try it in Safaricom's sandbox before going live.
 

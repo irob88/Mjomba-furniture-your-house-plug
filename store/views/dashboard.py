@@ -6,8 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, ProtectedError, Q, Sum
 from django.db.models.functions import TruncMonth
-from django.core.cache import cache
-from django.http import Http404, JsonResponse
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -17,7 +16,6 @@ from ..forms import CategoryForm, OrderPaymentForm, SaleForm, ShopSettingsForm, 
 from ..models import (
     AuditLog, Category, ListingPayment, Order, Product, Referral, Sale, SellerProfile, ShopSettings,
 )
-from .seller import callback_url
 
 TOTAL = ExpressionWrapper(F('quantity_sold') * F('unit_price'), output_field=DecimalField())
 
@@ -240,59 +238,25 @@ def order_detail(request, pk):
                 raise PermissionDenied
             _try(request, 'Sale recorded and stock updated.', services.complete_order, order, request.user,
                  request.POST.get('money') or None)
-        elif action in ('prompt', 'record', 'ask'):
+        elif action == 'record':
             if not request.user.has_perm('store.add_sale'):
                 raise PermissionDenied
-            _take_payment(request, order, action)
+            _record_payment(request, order)
         return redirect('dash_order', pk)
-    waiting = next((p for p in order.payments.all() if p.status == 'pending'), None)
     return render(request, 'dashboard/order_detail.html', {
-        'waiting': waiting, 'last': order.payments.first(), 'automatic': mpesa.enabled(),
         'pay_form': OrderPaymentForm(order=order),
         'order': order, 'external': any(i.product.is_external for i in order.items.all()),
         'whatsapp_url': f'https://wa.me/{order.customer_phone}'})
 
 
-def _take_payment(request, order, action):
-    if action == 'ask':
-        waiting = order.payments.filter(status='pending').first()
-        if waiting:
-            mpesa.check(waiting)
-        return
+def _record_payment(request, order):
     form = OrderPaymentForm(request.POST, order=order)
     if not form.is_valid():
         messages.error(request, ' '.join(e for errors in form.errors.values() for e in errors))
         return
     d = form.cleaned_data
-    if action == 'record':
-        _try(request, 'Payment recorded.', services.record_order_payment, order, d['kind'], d['amount'],
-             request.user, d['receipt'], d['cash'], d['agreed'])
-        return
-    if not mpesa.enabled():
-        messages.error(request, 'M-Pesa prompts are not connected yet. Record the payment instead.')
-        return
-    try:
-        payment = services.start_order_payment(
-            order, d['kind'], d['amount'], request.user, d['phone'], d['agreed'], prompt=True)
-        try:
-            mpesa.send_prompt(payment, callback_url(request))
-        except mpesa.MpesaError as error:
-            services.fail_payment(payment, str(error))
-            raise services.RuleError(str(error))
-    except services.RuleError as error:
-        messages.error(request, str(error))
-
-
-@staff('view_order')
-def order_pay_status(request, pk):
-    payment = get_object_or_404(Order, pk=pk).payments.first()
-    if not payment:
-        return JsonResponse({'status': 'none'})
-    if payment.status == 'pending' and cache.add(f'mpesa-order-check:{payment.pk}', 1, 3):
-        mpesa.check(payment)
-    response = JsonResponse({'status': payment.status})
-    response['Cache-Control'] = 'no-store'
-    return response
+    _try(request, 'Payment recorded.', services.record_order_payment, order, d['kind'], d['amount'],
+         request.user, d['receipt'], d['cash'], d['agreed'])
 
 
 # ------------------------------------------------------------------ money

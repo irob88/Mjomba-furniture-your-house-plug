@@ -226,21 +226,17 @@ class CustomerPayments(Base, TestCase):
         sale = services.complete_order(order, self.admin)[0]
         self.assertEqual((sale.money_received_by, sale.amount_to_settle), ('mjomba', 17000))
 
-    def test_prompt_from_the_dashboard(self):
+    def test_staff_record_payments_and_customers_are_never_prompted(self):
         order = self.confirmed(availability_type='made-to-order')
         url = f'/dashboard/orders/{order.pk}/'
         self.client.force_login(self.admin)
-        with mock.patch.dict(mpesa.CONF, KEYS), mock.patch.object(
-                mpesa, '_post', return_value={'ResponseCode': '0', 'CheckoutRequestID': 'ws_o'}) as sent:
-            self.client.post(url, {'action': 'prompt', 'kind': 'deposit', 'amount': 5000, 'agreed': 'on'})
-            self.assertEqual(sent.call_args[0][1]['Amount'], 5000)
-            self.assertContains(self.client.get(url), 'data-pay-status')
-            sent.return_value = {'ResultCode': '0'}
-            self.assertEqual(self.client.get(url + 'pay-status/').json()['status'], 'paid')
-            body = {'Body': {'stkCallback': {'CheckoutRequestID': 'ws_o', 'ResultCode': 0, 'CallbackMetadata': {
-                'Item': [{'Name': 'MpesaReceiptNumber', 'Value': 'SFKORDER1'}]}}}}
-            self.client.post('/mpesa/callback/secret/', json.dumps(body), 'application/json')
-        self.assertEqual(order.payments.get().mpesa_receipt_number, 'SFKORDER1')
+        with mock.patch.dict(mpesa.CONF, KEYS), mock.patch.object(mpesa, '_post') as sent:
+            self.assertNotContains(self.client.get(url), 'prompt')
+            self.client.post(url, {'action': 'prompt', 'kind': 'delivery'})
+            self.assertEqual(order.payments.count(), 0)
+            self.client.post(url, {'action': 'record', 'kind': 'deposit', 'amount': 5000, 'agreed': 'on',
+                                   'receipt': 'SFKORDER1'})
+        sent.assert_not_called()
         self.assertContains(self.client.get(url), 'Left to pay KSh 15,000')
 
 

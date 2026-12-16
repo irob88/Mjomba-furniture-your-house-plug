@@ -63,8 +63,8 @@ def send_prompt(payment, callback_url):
     data = _post('/mpesa/stkpush/v1/processrequest', {
         **_signed(), 'TransactionType': CONF['TRANSACTION_TYPE'], 'Amount': int(payment.amount),
         'PartyA': payment.phone_number, 'PartyB': CONF['PARTY_B'], 'PhoneNumber': payment.phone_number,
-        'CallBackURL': callback_url, 'AccountReference': payment.prompt_reference,
-        'TransactionDesc': 'Mjomba'})
+        'CallBackURL': callback_url, 'AccountReference': f'LIST{payment.pk}',
+        'TransactionDesc': 'Listing fee'})
     if str(data.get('ResponseCode')) != '0' or not data.get('CheckoutRequestID'):
         raise MpesaError('M-Pesa did not accept the request. Please try again.')
     payment.checkout_request_id = data['CheckoutRequestID']
@@ -99,10 +99,10 @@ def check(payment, receipt=''):
     code = str(data.get('ResultCode', ''))
     try:
         if code == '0':
-            services.confirm_payment(payment, receipt)
+            services.confirm_listing_payment(payment, receipt, by_mpesa=True)
         elif code and code not in STILL_WAITING:
-            services.fail_payment(
-                payment, REASONS.get(code, 'M-Pesa did not complete the payment.'))
+            services.close_listing_payment(
+                payment, 'failed', None, REASONS.get(code, 'M-Pesa did not complete the payment.'))
     except services.RuleError as error:
         logger.warning('M-Pesa payment %s needs a manual check: %s', payment.pk, error)
     payment.refresh_from_db()

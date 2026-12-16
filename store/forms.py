@@ -278,15 +278,13 @@ class OrderPaymentForm(forms.Form):
         label='Amount (KSh)', required=False, min_value=1, max_digits=10, decimal_places=2,
         help_text='Leave empty to take everything that is left to pay after delivery.')
     agreed = forms.BooleanField(label='The customer agreed to pay a deposit', required=False)
-    phone = PhoneField(label='M-Pesa phone', max_length=20, required=False)
     receipt = forms.CharField(
-        label='M-Pesa code, if they already paid by Till or Send Money', max_length=15, required=False)
+        label='M-Pesa code, if they paid by Till or Send Money', max_length=15, required=False)
     cash = forms.BooleanField(label='They paid in cash', required=False)
 
     def __init__(self, *args, order, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['kind'].choices = [('delivery', 'Payment after delivery')]
-        self.fields['phone'].initial = order.customer_phone
         if order.has_custom_item and not order.paid:
             self.fields['kind'].choices += [('deposit', 'Deposit for a custom design')]
         else:

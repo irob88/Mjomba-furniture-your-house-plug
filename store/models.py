@@ -467,10 +467,6 @@ class ListingPayment(models.Model):
     class Meta:
         ordering = ['-created_at']
 
-    @property
-    def prompt_reference(self):
-        return f'LIST{self.pk}'
-
     def __str__(self):
         return f'{self.account_reference} - {self.status}'
 
@@ -509,7 +505,7 @@ class Order(models.Model):
 
     @property
     def paid(self):
-        return sum((p.amount for p in self.payments.all() if p.status == 'paid'), Decimal(0))
+        return sum((p.amount for p in self.payments.all()), Decimal(0))
 
     @property
     def balance(self):
@@ -542,31 +538,22 @@ class OrderItem(models.Model):
 
 
 class OrderPayment(models.Model):
-    """Money from a customer: a deposit on a custom design, or the payment after delivery."""
+    """Money from a customer: a deposit on a custom design, or the payment after delivery.
+    Staff record it. Customers are never sent an M-Pesa prompt."""
 
     KIND_CHOICES = [('deposit', 'Deposit'), ('delivery', 'Payment after delivery')]
 
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='payments')
     kind = models.CharField(max_length=10, choices=KIND_CHOICES)
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('1'))])
-    phone_number = models.CharField(max_length=20)
-    status = models.CharField(max_length=20, choices=ListingPayment.STATUS_CHOICES, default='pending')
-    merchant_request_id = models.CharField(max_length=100, blank=True)
-    checkout_request_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
     mpesa_receipt_number = models.CharField(max_length=30, unique=True, null=True, blank=True)
     in_cash = models.BooleanField(default=False)
-    result_description = models.TextField(blank=True)
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
-    paid_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-created_at', '-id']
-
-    @property
-    def prompt_reference(self):
-        return f'ORDER{self.order_id}'
 
     def __str__(self):
         return f'{self.order} - {self.get_kind_display()} KSh {self.amount}'
