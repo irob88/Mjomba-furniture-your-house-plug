@@ -1,0 +1,206 @@
+import json
+from decimal import Decimal, InvalidOperation
+
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_GET
+
+from .. import services, throttle
+from ..forms import CheckoutForm
+from ..models import Category, Order, Product
+
+SORTS = {
+    'new': ('Newest first', '-date_added'),
+    'low': ('Price: low to high', 'price'),
+    'high': ('Price: high to low', '-price'),
+}
+
+
+def home(request):
+    public = Product.objects.public().select_related('category')
+    popular = list(public.filter(is_popular=True)[:8])
+    latest = list(public[:8])
+    return render(request, 'store/home.html', {
+        'hero': (popular or latest or [None])[0],
+        'popular_products': popular,
+        'new_arrivals': latest,
+    })
+
+
+def _price(text):
+    try:
+        value = Decimal(text)
+        return value if value.is_finite() and 0 <= value < 10 ** 8 else None
+    except (InvalidOperation, TypeError):
+        return None
+
+
+def catalogue(request, slug=None):
+    category = get_object_or_404(Category, slug=slug) if slug else None
+    get = request.GET
+    products = Product.objects.public().select_related('category')
+    if category:
+        products = products.filter(category=category)
+    q = get.get('q', '').replace('\x00', '').strip()[:100]
+    for word in q.split():
+        products = products.filter(
+            Q(name__icontains=word) | Q(description__icontains=word) | Q(category__name__icontains=word))
+    low, high = _price(get.get('min')), _price(get.get('max'))
+    if low is not None:
+        products = products.filter(price__gte=low)
+    if high is not None:
+        products = products.filter(price__lte=high)
+    condition, ownership = get.get('condition', ''), get.get('ownership', '')
+    if condition in dict(Product.CONDITION_CHOICES):
+        products = products.filter(condition=condition)
+    if ownership in dict(Product.OWNERSHIP_CHOICES):
+        products = products.filter(ownership=ownership)
+    sort = get.get('sort') if get.get('sort') in SORTS else 'new'
+    page = Paginator(products.order_by(SORTS[sort][1], '-pk'), 24).get_page(get.get('page'))
+    params = get.copy()
+    params.pop('page', None)
+    return render(request, 'store/catalogue.html', {
+        'category': category, 'page': page, 'q': q, 'sort': sort,
+        'sorts': [(k, v[0]) for k, v in SORTS.items()],
+        'conditions': Product.CONDITION_CHOICES, 'ownerships': Product.OWNERSHIP_CHOICES,
+        'filtered': any((low is not None, high is not None, condition, ownership)),
+        'query': params.urlencode(),
+    })
+
+
+def product_detail(request, slug):
+    product = get_object_or_404(
+        Product.objects.select_related('category', 'seller').prefetch_related('extra_images'), slug=slug)
+    live = Product.objects.public().filter(pk=product.pk).exists()
+    seller = getattr(request.user, 'seller_profile', None) if request.user.is_authenticated else None
+    owner = request.user.is_staff or (seller and product.seller_id == seller.pk)
+    # A shared link to something already sold should say so, not break.
+    if not live and product.status != 'sold' and not owner:
+        return not_found(request)
+    share = request.build_absolute_uri(product.get_absolute_url())
+    if request.user.is_authenticated and not product.is_external:
+        share += f'?ref={services.profile_for(request.user).referral_code}'
+    text = f'Hello Mjomba Furniture! I am interested in {product.name} (KSh {product.price:,.0f}). ' \
+           f'{request.build_absolute_uri(product.get_absolute_url())}'
+    return render(request, 'store/product_detail.html', {
+        'product': product, 'live': live, 'share_url': share,
+        'enquiry_url': services.whatsapp_link(text),
+        'related': Product.objects.public().filter(category=product.category).exclude(pk=product.pk)[:4],
+    })
+
+
+def _ids(text, limit):
+    ids = []
+    for part in (text or '').split(','):
+        if part.isascii() and part.isdigit() and len(part) < 12 and int(part) not in ids:
+            ids.append(int(part))
+    return ids[:limit]
+
+
+def compare(request):
+    ids = _ids(request.GET.get('ids'), 4)
+    found = {p.pk: p for p in Product.objects.public().filter(pk__in=ids).select_related('category')}
+    return render(request, 'store/compare.html', {'products': [found[i] for i in ids if i in found]})
+
+
+@require_GET
+def cart_data(request):
+    """Current prices and stock, so an old cart never shows an old price."""
+    services.release_expired_orders()
+    products = Product.objects.public().filter(pk__in=_ids(request.GET.get('ids'), 50))
+    response = JsonResponse({'products': [{
+        'id': p.pk, 'name': p.name, 'price': str(p.price), 'url': p.get_absolute_url(),
+        'image': p.card_image.url if p.card_image else '', 'owner': p.owner_label,
+        'max': p.free_stock if p.availability_type == 'ready-stock' else 99,
+    } for p in products]})
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+def _read_lines(text):
+    try:
+        lines = {}
+        for row in json.loads(text)[:50]:
+            pk, quantity = int(row['id']), int(row['quantity'])
+            if not 1 <= quantity <= 99 or pk in lines:
+                raise ValueError
+            lines[pk] = quantity
+        return lines
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        return {}
+
+
+def cart(request):
+    """The cart, and the form that turns it into a WhatsApp enquiry."""
+    if request.method != 'POST':
+        initial = {'referral': request.session.get('ref', '')}
+        if request.user.is_authenticated:
+            initial.update(name=request.user.first_name,
+                           phone=services.profile_for(request.user).phone_number)
+        return render(request, 'store/cart.html', {'form': CheckoutForm(initial=initial)})
+
+    form = CheckoutForm(request.POST)
+    ip = throttle.client_ip(request)
+    if throttle.blocked('order', ip, 20):
+        form.is_valid()
+        form.add_error(None, 'Too many enquiries from here. Please try again in an hour, or call us.')
+    elif form.is_valid():
+        data = form.cleaned_data
+        referrer = services.find_referrer(data['referral'])
+        if data['referral'] and not referrer:
+            form.add_error('referral', 'We could not find that person. Check it, or leave this empty.')
+        else:
+            services.release_expired_orders()
+            try:
+                order = services.create_order(
+                    lines=_read_lines(request.POST.get('lines')), name=data['name'], phone=data['phone'],
+                    location=data['location'], note=data['note'], user=request.user, referrer=referrer,
+                    source='link' if data['referral'].upper() == request.session.get('ref') else 'typed')
+            except services.RuleError as error:
+                form.add_error(None, str(error))
+            else:
+                throttle.count('order', ip, 3600)
+                request.session['orders'] = (request.session.get('orders', []) + [order.reference])[-20:]
+                return redirect('order_done', order.reference)
+    return render(request, 'store/cart.html', {'form': form})
+
+
+def order_done(request, reference):
+    order = get_object_or_404(Order.objects.prefetch_related('items'), reference=reference)
+    mine = reference in request.session.get('orders', []) or (
+        request.user.is_authenticated and order.customer_id == request.user.pk)
+    if not mine:
+        return not_found(request)
+    return render(request, 'store/order_done.html', {
+        'order': order, 'whatsapp_url': services.whatsapp_link(services.order_message(order))})
+
+
+def page(request, name):
+    return render(request, f'store/pages/{name}.html')
+
+
+def health(request):
+    Category.objects.exists()
+    return HttpResponse('ok', content_type='text/plain')
+
+
+def robots(request):
+    return HttpResponse(
+        'User-agent: *\nDisallow: /dashboard/\nDisallow: /admin/\nDisallow: /accounts/\n'
+        f'Disallow: /seller/\nDisallow: /cart/\nSitemap: {request.build_absolute_uri(reverse("sitemap"))}\n',
+        content_type='text/plain')
+
+
+def sitemap(request):
+    urls = [reverse('home'), reverse('catalogue')]
+    urls += [c.get_absolute_url() for c in Category.objects.all()]
+    urls += [p.get_absolute_url() for p in Product.objects.public()[:5000]]
+    return render(request, 'store/sitemap.xml',
+                  {'urls': [request.build_absolute_uri(u) for u in urls]}, content_type='application/xml')
+
+
+def not_found(request, exception=None):
+    return render(request, '404.html', status=404)

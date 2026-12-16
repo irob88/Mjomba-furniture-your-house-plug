@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block title %}Send your order | Mjomba Furniture{% endblock %}
+{% block content %}<div class="wrap page narrow" {% if order.status == 'new' %}data-clear-cart{% endif %}><h1>One last step</h1>
+<p>Your order number is <strong>{{ order.reference }}</strong>. Press the button, then press send in WhatsApp so we can confirm it with you.</p>
+<p><a class="btn whatsapp wide" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Send on WhatsApp</a></p>
+<div class="panel"><table>{% for i in order.items.all %}<tr><td>{{ i.quantity }} × {{ i.product_name }}</td><td class="num">KSh {{ i.subtotal|floatformat:"-2g" }}</td></tr>{% endfor %}<tr><th scope="row">Total</th><td class="num"><strong>KSh {{ order.total|floatformat:"-2g" }}</strong></td></tr></table></div>
+<p class="muted">No WhatsApp? Call {{ shop.phone }} and give us the order number. Items are held for you once we confirm.</p></div>{% endblock %}

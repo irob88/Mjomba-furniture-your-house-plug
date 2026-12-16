@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block title %}Log in | Mjomba Furniture{% endblock %}
+{% block content %}<div class="wrap page narrow"><h1>Log in</h1><form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">{% include 'store/_form.html' %}<button class="btn wide">Log in</button></form><p class="section"><a href="{% url 'password_reset' %}">Forgot your password?</a><br>New here? <a href="{% url 'signup' %}">Create an account</a> or <a href="{% url 'seller_signup' %}">become a seller</a>.</p></div>{% endblock %}

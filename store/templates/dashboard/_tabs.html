@@ -1,0 +1,1 @@
+<ul class="chips"><li><a href="?" {% if not status %}aria-current="page"{% endif %}>All</a></li>{% for v, l in statuses %}<li><a href="?status={{ v }}" {% if status == v %}aria-current="page"{% endif %}>{{ l }}</a></li>{% endfor %}</ul><br>

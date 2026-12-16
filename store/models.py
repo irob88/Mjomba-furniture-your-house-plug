@@ -1,20 +1,132 @@
-
+import secrets
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import F, Q
+from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
+
+
+def unique_slug(model, text, pk=None, fallback='item'):
+    """A slug no other row uses, always short enough for the 50-character column."""
+    base = slugify(text)[:42].strip('-') or fallback
+    candidate, number = base, 2
+    while model.objects.filter(slug=candidate).exclude(pk=pk).exists():
+        candidate = f'{base}-{number}'
+        number += 1
+    return candidate
+
+
+def new_reference():
+    # No 0/O or 1/I, so it can be read out over the phone.
+    return 'MJ-' + ''.join(secrets.choice('23456789ABCDEFGHJKLMNPQRSTUVWXYZ') for _ in range(8))
+
+
+def new_referral_code():
+    return ''.join(secrets.choice('23456789ABCDEFGHJKLMNPQRSTUVWXYZ') for _ in range(8))
+
+
+class ShopSettings(models.Model):
+    """The one row of business rules an administrator can change."""
+
+    percent = [MinValueValidator(0), MaxValueValidator(100)]
+
+    phone = models.CharField('Phone shown to customers', max_length=20, default='0794605921')
+    whatsapp_number = models.CharField(
+        max_length=15, default='254794605921',
+        help_text='International format, digits only, e.g. 254794605921')
+    email = models.EmailField(blank=True)
+    payment_instructions = models.CharField(
+        max_length=300, blank=True,
+        help_text='Shown to sellers paying a listing fee, e.g. "M-Pesa Till 123456, Mjomba Furniture"')
+
+    listing_fee = models.DecimalField(
+        'Listing fee (KSh)', max_digits=8, decimal_places=2, default=100,
+        validators=[MinValueValidator(100), MaxValueValidator(200)],
+        help_text='Between KSh 100 and KSh 200 per product')
+    listing_days = models.PositiveIntegerField(
+        'Days a paid listing stays up', default=5, validators=[MinValueValidator(1)])
+    free_listing_hours = models.PositiveIntegerField(
+        'Hours a new seller\'s free listing stays up', default=24, validators=[MinValueValidator(1)])
+
+    commission_threshold = models.DecimalField(
+        'Commission threshold (KSh)', max_digits=10, decimal_places=2, default=4000)
+    commission_below = models.DecimalField(
+        'Commission below the threshold (%)', max_digits=5, decimal_places=2, default=10, validators=percent)
+    commission_above = models.DecimalField(
+        'Commission at or above the threshold (%)', max_digits=5, decimal_places=2, default=15, validators=percent)
+
+    referral_below = models.DecimalField(
+        'Referral reward below the threshold (%)', max_digits=5, decimal_places=2, default=10, validators=percent)
+    referral_above = models.DecimalField(
+        'Referral reward at or above the threshold (%)', max_digits=5, decimal_places=2, default=15, validators=percent)
+
+    reservation_hours = models.PositiveIntegerField(
+        'Hours a confirmed order holds stock', default=48, validators=[MinValueValidator(1)])
+
+    class Meta:
+        verbose_name_plural = 'shop settings'
+
+    def __str__(self):
+        return 'Shop settings'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
 
 
 class Category(models.Model):
     name = models.CharField(max_length=100)
+    slug = models.SlugField(unique=True, blank=True)
     description = models.TextField(blank=True)
+    position = models.PositiveIntegerField(default=0, help_text='Lower numbers come first')
+
+    class Meta:
+        ordering = ['position', 'name']
+        verbose_name_plural = 'categories'
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = unique_slug(Category, self.name, self.pk, 'category')
+        super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse('category', args=[self.slug])
 
     def __str__(self):
         return self.name
 
 
+class CustomerProfile(models.Model):
+    """Phone number and referral code for anyone with an account."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='customer_profile')
+    phone_number = models.CharField(max_length=20, blank=True)
+    referral_code = models.CharField(max_length=12, unique=True, default=new_referral_code, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.user} ({self.referral_code})'
+
+
 class SellerProfile(models.Model):
+
+    STATUS_CHOICES = [
+        ('pending', 'Waiting for approval'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+        ('suspended', 'Suspended'),
+    ]
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -31,11 +143,30 @@ class SellerProfile(models.Model):
         blank=True
     )
 
-    is_approved = models.BooleanField(default=False)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    status_note = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def is_approved(self):
+        return self.status == 'approved'
 
     def __str__(self):
         return self.business_name
+
+
+class ProductQuerySet(models.QuerySet):
+
+    def public(self):
+        """What shoppers may see. Expired listings drop out by themselves."""
+        return self.filter(
+            Q(ownership='business-owned') |
+            Q(listing_expires_at__gt=timezone.now(), seller__status='approved'),
+            status='available',
+        )
+
+    def in_stock(self):
+        return self.filter(quantity__gt=F('reserved_quantity'))
 
 
 class Product(models.Model):
@@ -56,7 +187,10 @@ class Product(models.Model):
         ('reserved', 'Reserved'),
         ('sold', 'Sold'),
         ('pending', 'Pending Approval'),
-        ('inactive', 'Inactive'),
+        ('awaiting-payment', 'Approved - Listing Fee Due'),
+        ('rejected', 'Rejected'),
+        ('inactive', 'Unavailable'),
+        ('archived', 'Archived'),
     ]
 
     AVAILABILITY_CHOICES = [
@@ -82,8 +216,10 @@ class Product(models.Model):
     )
 
     description = models.TextField()
-    price = models.DecimalField(max_digits=10, decimal_places=2)
+    price = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('1'))])
     quantity = models.PositiveIntegerField(default=1)
+    reserved_quantity = models.PositiveIntegerField(default=0, editable=False)
 
     ownership = models.CharField(
         max_length=30,
@@ -108,6 +244,7 @@ class Product(models.Model):
     )
 
     image = models.ImageField(upload_to='products/')
+    thumbnail = models.ImageField(upload_to='products/thumbs/', blank=True, editable=False)
 
     location = models.CharField(
         max_length=100,
@@ -132,47 +269,95 @@ class Product(models.Model):
         blank=True
     )
 
+    review_note = models.CharField(
+        max_length=300, blank=True, help_text='Shown to the seller, e.g. why a listing was rejected')
+
     date_added = models.DateTimeField(auto_now_add=True)
+
+    objects = ProductQuerySet.as_manager()
+
+    class Meta:
+        ordering = ['-date_added']
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(reserved_quantity__lte=F('quantity')),
+                name='reserved_not_more_than_stock'),
+        ]
+
+    def clean(self):
+        if self.ownership == 'business-owned' and self.seller_id:
+            raise ValidationError({'seller': 'Mjomba-owned furniture cannot have an external seller.'})
+        if self.ownership in ('external-online', 'consignment') and not self.seller_id:
+            raise ValidationError({'seller': 'Choose the external seller who owns this furniture.'})
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            base_slug = slugify(self.name) or 'product'
-            candidate = base_slug
-            number = 2
-
-            while Product.objects.filter(
-                slug=candidate
-            ).exclude(pk=self.pk).exists():
-
-                candidate = f'{base_slug}-{number}'
-                number += 1
-
-            self.slug = candidate
-
+            self.slug = unique_slug(Product, self.name, self.pk, 'product')
         super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse('product_detail', args=[self.slug])
+
+    @property
+    def card_image(self):
+        return self.thumbnail or self.image
+
+    @property
+    def is_external(self):
+        return self.ownership != 'business-owned'
+
+    @property
+    def free_stock(self):
+        return max(0, self.quantity - self.reserved_quantity)
+
+    @property
+    def listing_active(self):
+        return bool(self.listing_expires_at and self.listing_expires_at > timezone.now())
+
+    @property
+    def listing_expired(self):
+        return self.is_external and self.status == 'available' and not self.listing_active
+
+    @property
+    def status_label(self):
+        return 'Listing expired' if self.listing_expired else self.get_status_display()
+
+    @property
+    def owner_label(self):
+        return {'business-owned': 'Sold by Mjomba',
+                'external-online': 'Independent seller',
+                'consignment': 'On consignment at Mjomba'}[self.ownership]
 
     def __str__(self):
         return self.name
 
     @property
     def commission_rate(self):
-        if self.ownership == 'business-owned':
-            return 0
-
-        if self.price < 4000:
-            return 10
-
-        return 15
+        if not self.is_external:
+            return Decimal(0)
+        shop = ShopSettings.load()
+        return shop.commission_below if self.price < shop.commission_threshold else shop.commission_above
 
     @property
     def referral_rate(self):
-        if self.ownership != 'business-owned':
-            return 0
+        if self.is_external:
+            return Decimal(0)
+        shop = ShopSettings.load()
+        return shop.referral_below if self.price < shop.commission_threshold else shop.referral_above
 
-        if self.price < 4000:
-            return 10
 
-        return 15
+class ProductImage(models.Model):
+    """Extra photographs. Product.image stays the main one."""
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='extra_images')
+    image = models.ImageField(upload_to='products/')
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f'Photo of {self.product}'
 
 
 class ListingPayment(models.Model):
@@ -212,6 +397,9 @@ class ListingPayment(models.Model):
 
     listing_days = models.PositiveIntegerField(default=5)
 
+    # What the seller typed. Not proof of payment until it is checked.
+    claimed_receipt = models.CharField(max_length=30, blank=True)
+
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
@@ -237,6 +425,10 @@ class ListingPayment(models.Model):
         blank=True
     )
 
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
+
     result_code = models.CharField(max_length=20, blank=True)
     result_description = models.TextField(blank=True)
 
@@ -253,6 +445,60 @@ class ListingPayment(models.Model):
 
     def __str__(self):
         return f'{self.account_reference} - {self.status}'
+
+
+class Order(models.Model):
+    """A WhatsApp enquiry. It only holds stock once staff confirm it."""
+
+    STATUS_CHOICES = [
+        ('new', 'New enquiry'),
+        ('confirmed', 'Confirmed - stock held'),
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+        ('expired', 'Reservation expired'),
+    ]
+
+    reference = models.CharField(max_length=20, unique=True, default=new_reference, editable=False)
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='orders')
+    customer_name = models.CharField(max_length=150)
+    customer_phone = models.CharField(max_length=20)
+    delivery_location = models.CharField(max_length=200)
+    note = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='new')
+    referrer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='referred_orders')
+    referral_source = models.CharField(max_length=20, blank=True)
+    reserved_until = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    @property
+    def total(self):
+        return sum((i.subtotal for i in self.items.all()), Decimal(0))
+
+    def __str__(self):
+        return self.reference
+
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name='order_items')
+    product_name = models.CharField(max_length=200)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['order', 'product'], name='one_line_per_product')]
+
+    @property
+    def subtotal(self):
+        return self.unit_price * self.quantity
+
+    def __str__(self):
+        return f'{self.quantity} x {self.product_name}'
 
 
 class Sale(models.Model):
@@ -282,10 +528,94 @@ class Sale(models.Model):
 
     date_sold = models.DateTimeField(auto_now_add=True)
 
+    # Copied at the moment of sale, so later changes to the product or the
+    # commission rates never rewrite history.
+    MONEY_CHOICES = [
+        ('mjomba', 'Mjomba received the money'),
+        ('seller', 'The seller received the money'),
+    ]
+    SETTLEMENT_CHOICES = [
+        ('none', 'Nothing to settle'),
+        ('pending', 'Not settled yet'),
+        ('settled', 'Settled'),
+    ]
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, null=True, blank=True, related_name='sales')
+    seller = models.ForeignKey(SellerProfile, on_delete=models.PROTECT, null=True, blank=True, related_name='sales')
+    ownership = models.CharField(max_length=30, choices=Product.OWNERSHIP_CHOICES, default='business-owned')
+    commission_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    commission_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    money_received_by = models.CharField(max_length=10, choices=MONEY_CHOICES, default='mjomba')
+    settlement_status = models.CharField(max_length=10, choices=SETTLEMENT_CHOICES, default='none')
+    settlement_reference = models.CharField(max_length=60, blank=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        ordering = ['-date_sold']
+
     @property
     def total_amount(self):
         return self.quantity_sold * self.unit_price
 
+    @property
+    def seller_share(self):
+        return self.total_amount - self.commission_amount if self.seller_id else Decimal(0)
+
+    @property
+    def amount_to_settle(self):
+        """What changes hands: the seller's share, or the commission owed to Mjomba."""
+        if self.settlement_status == 'none':
+            return Decimal(0)
+        return self.seller_share if self.money_received_by == 'mjomba' else self.commission_amount
+
     def __str__(self):
         return f'{self.product.name} - {self.quantity_sold} sold'
 
+
+class Referral(models.Model):
+
+    STATUS_CHOICES = [
+        ('pending', 'Waiting for approval'),
+        ('approved', 'Approved - not paid yet'),
+        ('paid', 'Paid'),
+        ('rejected', 'Rejected'),
+    ]
+
+    # One sale can only ever earn one reward.
+    sale = models.OneToOneField(Sale, on_delete=models.PROTECT, related_name='referral')
+    referrer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='referrals')
+    referred_customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    referred_phone = models.CharField(max_length=20)
+    source = models.CharField(max_length=20, blank=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    payout_reference = models.CharField(max_length=60, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.referrer} - KSh {self.amount}'
+
+
+class AuditLog(models.Model):
+    """Who did what. Never edited or deleted through the site."""
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    action = models.CharField(max_length=60)
+    target = models.CharField(max_length=200)
+    detail = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'{self.action}: {self.target}'

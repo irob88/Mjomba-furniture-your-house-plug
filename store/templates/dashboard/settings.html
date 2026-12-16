@@ -1,0 +1,1 @@
+{% extends 'dashboard/base.html' %}{% block dtitle %}Settings{% endblock %}{% block content %}<div class="narrow"><h1>Settings</h1><p>New rates apply to future sales. Past sales keep the rate they were recorded with.</p><form method="post">{% csrf_token %}{% include 'store/_form.html' %}<button class="btn">Save settings</button></form></div>{% endblock %}

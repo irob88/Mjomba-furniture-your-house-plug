@@ -1,117 +1,95 @@
-
+"""The raw records. Daily work happens in /dashboard/, which applies the business
+rules, so money records can be read here but not changed."""
 from django.contrib import admin
+
 from .models import (
-    Category,
-    Product,
-    Sale,
-    SellerProfile,
-    ListingPayment,
+    AuditLog, Category, CustomerProfile, ListingPayment, Order, OrderItem, Product,
+    ProductImage, Referral, Sale, SellerProfile,
 )
+
+
+class ReadOnly:
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('name',)
+    list_display = ('name', 'position')
     search_fields = ('name',)
+
+
+@admin.register(CustomerProfile)
+class CustomerProfileAdmin(admin.ModelAdmin):
+    list_display = ('user', 'phone_number', 'referral_code')
+    search_fields = ('user__username', 'phone_number', 'referral_code')
+    readonly_fields = ('referral_code',)
 
 
 @admin.register(SellerProfile)
 class SellerProfileAdmin(admin.ModelAdmin):
-    list_display = (
-        'business_name',
-        'user',
-        'phone_number',
-        'location',
-        'is_approved',
-        'free_listing_used_at',
-    )
+    list_display = ('business_name', 'user', 'phone_number', 'location', 'status', 'free_listing_used_at')
+    list_filter = ('status',)
+    search_fields = ('business_name', 'phone_number', 'user__username')
+    readonly_fields = ('status', 'status_note', 'free_listing_used_at')
 
-    list_filter = ('is_approved',)
-    search_fields = (
-        'business_name',
-        'phone_number',
-        'user__username',
-    )
+
+class ProductImageInline(ReadOnly, admin.TabularInline):
+    model = ProductImage
+    extra = 0
 
 
 @admin.register(Product)
-class ProductAdmin(admin.ModelAdmin):
-    list_display = (
-        'name',
-        'category',
-        'price',
-        'quantity',
-        'ownership',
-        'seller',
-        'status',
-        'listing_expires_at',
-        'is_popular',
-    )
-
-    list_filter = (
-        'category',
-        'ownership',
-        'condition',
-        'status',
-        'availability_type',
-        'is_popular',
-    )
-
-    search_fields = (
-        'name',
-        'description',
-        'seller_name',
-        'seller_phone',
-    )
-
-    prepopulated_fields = {'slug': ('name',)}
+class ProductAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ('name', 'category', 'price', 'quantity', 'reserved_quantity', 'ownership', 'seller',
+                    'status', 'listing_expires_at', 'is_popular')
+    list_filter = ('category', 'ownership', 'condition', 'status', 'availability_type', 'is_popular')
+    search_fields = ('name', 'description', 'seller__business_name')
+    inlines = [ProductImageInline]
 
 
 @admin.register(ListingPayment)
-class ListingPaymentAdmin(admin.ModelAdmin):
-    list_display = (
-        'account_reference',
-        'seller',
-        'product',
-        'amount',
-        'status',
-        'mpesa_receipt_number',
-        'created_at',
-    )
-
+class ListingPaymentAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ('account_reference', 'seller', 'product', 'amount', 'status', 'mpesa_receipt_number',
+                    'created_at')
     list_filter = ('status', 'created_at')
+    search_fields = ('account_reference', 'mpesa_receipt_number', 'phone_number', 'seller__business_name')
 
-    search_fields = (
-        'account_reference',
-        'mpesa_receipt_number',
-        'phone_number',
-        'seller__business_name',
-    )
 
-    readonly_fields = (
-        'account_reference',
-        'created_at',
-        'paid_at',
-        'callback_payload',
-    )
+class OrderItemInline(ReadOnly, admin.TabularInline):
+    model = OrderItem
+    extra = 0
+
+
+@admin.register(Order)
+class OrderAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ('reference', 'customer_name', 'customer_phone', 'status', 'created_at')
+    list_filter = ('status', 'created_at')
+    search_fields = ('reference', 'customer_name', 'customer_phone')
+    inlines = [OrderItemInline]
 
 
 @admin.register(Sale)
-class SaleAdmin(admin.ModelAdmin):
-    list_display = (
-        'product',
-        'quantity_sold',
-        'unit_price',
-        'date_sold',
-    )
+class SaleAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ('product', 'quantity_sold', 'unit_price', 'ownership', 'commission_amount',
+                    'settlement_status', 'date_sold')
+    list_filter = ('ownership', 'settlement_status', 'date_sold')
+    search_fields = ('product__name', 'customer_name', 'customer_phone')
 
-    list_filter = ('date_sold',)
 
-    search_fields = (
-        'product__name',
-        'customer_name',
-        'customer_phone',
-    )
+@admin.register(Referral)
+class ReferralAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ('referrer', 'referred_phone', 'amount', 'status', 'created_at')
+    list_filter = ('status',)
 
-    readonly_fields = ('date_sold',)
 
+@admin.register(AuditLog)
+class AuditLogAdmin(ReadOnly, admin.ModelAdmin):
+    list_display = ('created_at', 'actor', 'action', 'target', 'detail')
+    list_filter = ('action',)

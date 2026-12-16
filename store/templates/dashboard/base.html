@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% load static %}{% block body_class %}{% endblock %}
+{% block title %}{% block dtitle %}Dashboard{% endblock %} | Mjomba{% endblock %}
+{% block body %}<a class="skip" href="#main">Skip to content</a><div class="dash"><div class="dash-nav"><a class="brand" href="{% url 'home' %}"><span>Mjomba<b><span>Furniture</span></b></span></a>
+{% with at=request.resolver_match.url_name %}<nav aria-label="Dashboard">
+<a href="{% url 'dashboard' %}" {% if at == 'dashboard' %}aria-current="page"{% endif %}>Overview</a>
+{% if perms.store.view_order %}<a href="{% url 'dash_orders' %}" {% if 'dash_order' in at %}aria-current="page"{% endif %}>Orders</a>{% endif %}
+<a href="{% url 'dash_products' %}" {% if 'dash_product' in at %}aria-current="page"{% endif %}>Products</a>
+{% if perms.store.change_category %}<a href="{% url 'dash_categories' %}" {% if 'dash_categor' in at %}aria-current="page"{% endif %}>Categories</a>{% endif %}
+{% if perms.store.view_sellerprofile %}<a href="{% url 'dash_sellers' %}" {% if 'dash_seller' in at %}aria-current="page"{% endif %}>Sellers</a>{% endif %}
+{% if perms.store.view_sale %}<a href="{% url 'dash_sales' %}" {% if 'dash_sale' in at %}aria-current="page"{% endif %}>Sales</a>{% endif %}
+{% if perms.store.view_listingpayment %}<a href="{% url 'dash_payments' %}" {% if 'dash_payment' in at %}aria-current="page"{% endif %}>Listing fees</a>{% endif %}
+{% if perms.store.view_referral %}<a href="{% url 'dash_referrals' %}" {% if 'dash_referral' in at %}aria-current="page"{% endif %}>Referrals</a>{% endif %}
+{% if perms.store.change_shopsettings %}<a href="{% url 'dash_settings' %}" {% if at == 'dash_settings' %}aria-current="page"{% endif %}>Settings</a>{% endif %}
+{% if perms.store.view_auditlog %}<a href="{% url 'dash_history' %}" {% if at == 'dash_history' %}aria-current="page"{% endif %}>History</a>{% endif %}
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Log out</button></form></nav>{% endwith %}</div>
+<main class="dash-main" id="main">{% for m in messages %}<div class="note {{ m.tags }}" role="status">{{ m }}</div>{% endfor %}{% block content %}{% endblock %}</main></div>{% endblock %}

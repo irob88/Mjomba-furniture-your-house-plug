@@ -1,0 +1,50 @@
+# Mjomba Furniture
+
+A furniture marketplace for Nairobi, built with Django. Mjomba sells its own furniture, approved outside sellers list theirs, and customers order on WhatsApp.
+
+## Run it on your computer
+
+    cd ~/mjomba-furniture
+    source venv/bin/activate
+    python manage.py runserver
+
+Open http://127.0.0.1:8000/. Your dashboard is at http://127.0.0.1:8000/dashboard/.
+
+Setting up on a new computer: create a virtual environment, run `pip install -r requirements.txt`, copy `.env.example` to `.env` and set `SECRET_KEY`, then run `python manage.py migrate`, `createcachetable`, `setup_shop` and `createsuperuser`.
+
+## How it works
+
+| Step | Rule |
+|---|---|
+| Order | An order is an enquiry. It holds no stock until staff confirm it. |
+| Confirm | Holds the stock for 48 hours, then gives it back automatically. |
+| Record sale | Takes the stock, works out the commission and creates any referral reward. |
+| Outside sellers | Approved once. Every new or edited listing is approved too. |
+| Listing fee | First listing free for 24 hours, then KSh 100 to 200 for 5 days. |
+| Commission | 10% below KSh 4,000, 15% from KSh 4,000, based on the price of one item. |
+| Referral reward | Mjomba-owned items only, on a new customer's first completed order. |
+
+Fees, rates and times are in Dashboard > Settings. Give staff access in /admin/ by ticking "Staff status" and adding one of the groups: Shop staff, Shop managers or Finance.
+
+## Test
+
+    python manage.py test store
+
+One test needs PostgreSQL (two people buying the last item). It is skipped on SQLite. Set `DATABASE_URL` to include it.
+
+## Put it on Render
+
+1. Back up the live database first (`pg_dump`, or Render's own backups).
+2. Build command: `./build.sh`. Start command: `gunicorn config.wsgi:application`. Health check path: `/healthz`.
+3. Environment variables: `SECRET_KEY`, `DATABASE_URL`, `CLOUDINARY_URL`, and `DEBUG=False`. With your own domain, also set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` (`https://yourdomain`).
+4. Password reset emails need the `EMAIL_...` values in `.env.example`.
+
+Render deletes uploaded files on every deploy, so do not skip `CLOUDINARY_URL`. Photos uploaded before Cloudinary was connected must be uploaded again.
+
+## Automatic M-Pesa
+
+Off until every `MPESA_...` value is set. Until then sellers type their M-Pesa code and Finance checks it in Dashboard > Listing fees. The automatic path has been tested only against a simulated M-Pesa, so try it in Safaricom's sandbox before going live.
+
+## Backups
+
+`python manage.py backup_data FOLDER` saves every record. The file contains customers' details, so keep it private. Photos live in Cloudinary (or `media/`) and are not included. Schedule database backups on Render as well.

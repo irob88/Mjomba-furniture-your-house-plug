@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{% if category %}{{ category.name }}{% elif q %}Search: {{ q }}{% else %}All furniture{% endif %} | Mjomba Furniture{% endblock %}
+{% block content %}<div class="wrap page">
+<h1>{% if category %}{{ category.name }}{% elif q %}Results for “{{ q }}”{% else %}All furniture{% endif %}</h1>
+{% if category.description %}<p class="muted">{{ category.description }}</p>{% endif %}
+<ul class="chips"><li><a href="{% url 'catalogue' %}" {% if not category %}aria-current="page"{% endif %}>All</a></li>{% for c in nav_categories %}<li><a href="{{ c.get_absolute_url }}" {% if c == category %}aria-current="page"{% endif %}>{{ c.name }}</a></li>{% endfor %}</ul>
+<div class="shop-layout">
+<details class="filters" open id="filters"{% if filtered %} data-keep{% endif %}><summary>Filter and sort</summary>
+<form>{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+  <div><span class="label">Price (KSh)</span><div class="pair"><input type="number" name="min" min="0" inputmode="numeric" placeholder="From" aria-label="Lowest price" value="{{ request.GET.min }}"><input type="number" name="max" min="0" inputmode="numeric" placeholder="To" aria-label="Highest price" value="{{ request.GET.max }}"></div></div>
+  <div><label for="condition">Condition</label><select id="condition" name="condition"><option value="">Any</option>{% for v, l in conditions %}<option value="{{ v }}" {% if request.GET.condition == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label for="ownership">Sold by</label><select id="ownership" name="ownership"><option value="">Anyone</option>{% for v, l in ownerships %}<option value="{{ v }}" {% if request.GET.ownership == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label for="sort">Sort by</label><select id="sort" name="sort">{% for v, l in sorts %}<option value="{{ v }}" {% if sort == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <button class="btn">Show results</button>{% if filtered %}<a href="?{% if q %}q={{ q|urlencode }}{% endif %}">Clear filters</a>{% endif %}
+</form></details>
+<div><p class="muted">{{ page.paginator.count }} item{{ page.paginator.count|pluralize }}</p>
+{% if page.object_list %}<div class="grid">{% for product in page %}{% include 'store/_card.html' %}{% endfor %}</div>
+{% include 'store/_pages.html' %}
+{% else %}<div class="empty"><h2>Nothing matches yet</h2><p>Try a different word or a wider price range, or tell us what you need and we will look for it.</p><a class="btn whatsapp" href="https://wa.me/{{ shop.whatsapp_number }}">Ask on WhatsApp</a></div>{% endif %}</div>
+</div></div>{% endblock %}

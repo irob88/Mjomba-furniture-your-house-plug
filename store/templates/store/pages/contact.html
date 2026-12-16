@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block title %}Contact us | Mjomba Furniture{% endblock %}
+{% block content %}<div class="wrap page reading"><h1>Contact us</h1><p>WhatsApp is the quickest way to reach us. If you are asking about an item, send us its link.</p>
+<div class="row"><a class="btn whatsapp" href="https://wa.me/{{ shop.whatsapp_number }}">Chat on WhatsApp</a><a class="btn plain" href="tel:{{ shop.phone }}">Call {{ shop.phone }}</a></div>
+{% if shop.email %}<p>Email: <a href="mailto:{{ shop.email }}">{{ shop.email }}</a></p>{% endif %}<h2 class="section">Where we are</h2><p>We serve customers across Nairobi. Each product page says where that item is. Please contact us before you visit.</p></div>{% endblock %}

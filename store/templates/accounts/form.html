@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block title %}{{ title }} | Mjomba Furniture{% endblock %}
+{% block content %}<div class="wrap page narrow"><h1>{{ title }}</h1>{% if validlink is False %}<p>This link has expired or was already used. <a href="{% url 'password_reset' %}">Ask for a new one</a>.</p>{% else %}<form method="post">{% csrf_token %}{% include 'store/_form.html' %}<button class="btn wide">{{ button }}</button></form>{% endif %}</div>{% endblock %}

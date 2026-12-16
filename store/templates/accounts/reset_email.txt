@@ -1,0 +1,8 @@
+{% autoescape off %}Hello {{ user.first_name|default:user.username }},
+
+Someone asked to reset the password for your Mjomba Furniture account.
+Your username is {{ user.username }}. To choose a new password, open this link:
+
+{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+If this was not you, ignore this email and nothing will change.{% endautoescape %}

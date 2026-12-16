@@ -1,18 +1,79 @@
+from django.contrib.auth import views as auth
 from django.urls import path
-from . import views
+
+from .forms import LoginForm
+from .views import accounts, dashboard, seller, shop
 
 urlpatterns = [
-    path('', views.home, name='home'),
+    path('', shop.home, name='home'),
+    path('furniture/', shop.catalogue, name='catalogue'),
+    path('category/<slug:slug>/', shop.catalogue, name='category'),
+    path('product/<slug:slug>/', shop.product_detail, name='product_detail'),
+    path('compare/', shop.compare, name='compare'),
+    path('cart/', shop.cart, name='cart'),
+    path('cart/data/', shop.cart_data, name='cart_data'),
+    path('order/<str:reference>/', shop.order_done, name='order_done'),
+    path('about/', shop.page, {'name': 'about'}, name='about'),
+    path('contact/', shop.page, {'name': 'contact'}, name='contact'),
+    path('terms/', shop.page, {'name': 'terms'}, name='terms'),
+    path('privacy/', shop.page, {'name': 'privacy'}, name='privacy'),
+    path('healthz', shop.health),
+    path('robots.txt', shop.robots),
+    path('sitemap.xml', shop.sitemap, name='sitemap'),
 
-    path(
-        'product/<slug:slug>/',
-        views.product_detail,
-        name='product_detail'
-    ),
+    path('accounts/signup/', accounts.signup, name='signup'),
+    path('accounts/seller/', accounts.seller_signup, name='seller_signup'),
+    path('accounts/', accounts.account, name='account'),
+    path('accounts/login/', auth.LoginView.as_view(
+        template_name='accounts/login.html', authentication_form=LoginForm,
+        redirect_authenticated_user=True), name='login'),
+    path('accounts/logout/', auth.LogoutView.as_view(), name='logout'),
+    path('accounts/password/', auth.PasswordChangeView.as_view(
+        template_name='accounts/form.html', success_url='/accounts/',
+        extra_context={'title': 'Change your password', 'button': 'Change password'}), name='password_change'),
+    path('accounts/reset/', auth.PasswordResetView.as_view(
+        template_name='accounts/form.html', email_template_name='accounts/reset_email.txt',
+        subject_template_name='accounts/reset_subject.txt',
+        extra_context={'title': 'Reset your password', 'button': 'Email me a link'}), name='password_reset'),
+    path('accounts/reset/sent/', auth.PasswordResetDoneView.as_view(
+        template_name='accounts/message.html',
+        extra_context={'title': 'Check your email', 'message':
+                       'If an account uses that address, a link to set a new password is on its way.'}),
+        name='password_reset_done'),
+    path('accounts/reset/<uidb64>/<token>/', auth.PasswordResetConfirmView.as_view(
+        template_name='accounts/form.html',
+        extra_context={'title': 'Choose a new password', 'button': 'Save password'}),
+        name='password_reset_confirm'),
+    path('accounts/reset/done/', auth.PasswordResetCompleteView.as_view(
+        template_name='accounts/message.html',
+        extra_context={'title': 'Password changed', 'message': 'You can log in with your new password.'}),
+        name='password_reset_complete'),
 
-    path(
-        'cart/',
-        views.cart,
-        name='cart'
-    ),
+    path('seller/', seller.home, name='seller_home'),
+    path('seller/new/', seller.product_edit, name='seller_product_new'),
+    path('seller/<int:pk>/edit/', seller.product_edit, name='seller_product_edit'),
+    path('seller/<int:pk>/pay/', seller.pay, name='seller_pay'),
+    path('seller/<int:pk>/<slug:action>/', seller.product_action, name='seller_product_action'),
+    path('mpesa/callback/<str:token>/', seller.mpesa_callback, name='mpesa_callback'),
+
+    path('dashboard/', dashboard.home, name='dashboard'),
+    path('dashboard/products/', dashboard.products, name='dash_products'),
+    path('dashboard/products/new/', dashboard.product_edit, name='dash_product_new'),
+    path('dashboard/products/<int:pk>/', dashboard.product_edit, name='dash_product_edit'),
+    path('dashboard/products/<int:pk>/<slug:action>/', dashboard.product_action, name='dash_product_action'),
+    path('dashboard/categories/', dashboard.categories, name='dash_categories'),
+    path('dashboard/categories/<int:pk>/', dashboard.categories, name='dash_category_edit'),
+    path('dashboard/sellers/', dashboard.sellers, name='dash_sellers'),
+    path('dashboard/sellers/<int:pk>/', dashboard.seller_action, name='dash_seller_action'),
+    path('dashboard/orders/', dashboard.orders, name='dash_orders'),
+    path('dashboard/orders/<int:pk>/', dashboard.order_detail, name='dash_order'),
+    path('dashboard/sales/', dashboard.sales, name='dash_sales'),
+    path('dashboard/sales/new/', dashboard.sale_new, name='dash_sale_new'),
+    path('dashboard/sales/<int:pk>/settle/', dashboard.sale_settle, name='dash_sale_settle'),
+    path('dashboard/payments/', dashboard.payments, name='dash_payments'),
+    path('dashboard/payments/<int:pk>/', dashboard.payment_action, name='dash_payment_action'),
+    path('dashboard/referrals/', dashboard.referrals, name='dash_referrals'),
+    path('dashboard/referrals/<int:pk>/', dashboard.referral_action, name='dash_referral_action'),
+    path('dashboard/settings/', dashboard.shop_settings, name='dash_settings'),
+    path('dashboard/history/', dashboard.history, name='dash_history'),
 ]

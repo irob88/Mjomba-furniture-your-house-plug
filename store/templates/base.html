@@ -1,0 +1,49 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Mjomba Furniture{% endblock %}</title>
+<meta name="description" content="{% block description %}New and second-hand furniture in Nairobi. Your home, your style, our furniture.{% endblock %}">
+<meta name="theme-color" content="#512477">
+<link rel="icon" href="{% static 'store/images/icon.png' %}">
+<link rel="apple-touch-icon" href="{% static 'store/images/icon.png' %}">
+<link rel="stylesheet" href="{% static 'store/style.css' %}">
+<script src="{% static 'store/js/cart.js' %}" defer></script>
+{% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}shop{% endblock %}">
+{% block body %}
+{% with at=request.resolver_match.url_name %}
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="{% url 'home' %}"><img src="{% static 'store/images/logo.webp' %}" alt="" width="360" height="252"><span>Mjomba<b><span>Furniture</span></b></span></a>
+  <form class="search" action="{% url 'catalogue' %}" role="search"><label class="sr" for="q">Search furniture</label><input id="q" type="search" name="q" value="{{ q|default:'' }}" placeholder="Search sofas, beds, tables"><button aria-label="Search">{% include 'store/_icon.html' with i='search' %}</button></form>
+  <nav class="topnav" aria-label="Main">
+    <a href="{% url 'catalogue' %}">Furniture</a>
+    {% if user.is_staff %}<a href="{% url 'dashboard' %}">Dashboard</a>{% endif %}
+    <a href="{% url 'seller_home' %}">Sell</a>
+    <a href="{% url 'account' %}">{% if user.is_authenticated %}Account{% else %}Log in{% endif %}</a>
+    <a href="{% url 'cart' %}">Cart <span class="badge cart-count" hidden>0</span></a>
+  </nav>
+</div></header>
+<main id="main">
+{% if messages %}<div class="wrap page-notes">{% for m in messages %}<div class="note {{ m.tags }}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}
+{% block content %}{% endblock %}
+</main>
+<footer class="foot"><div class="wrap">
+  <div><h2>Mjomba Furniture</h2><p>Your home, your style, our furniture.</p></div>
+  <div><h2>Talk to us</h2><ul><li><a href="tel:{{ shop.phone }}">{{ shop.phone }}</a></li><li><a href="https://wa.me/{{ shop.whatsapp_number }}">WhatsApp</a></li><li><a href="{% url 'contact' %}">Contact us</a></li></ul></div>
+  <div><h2>Useful links</h2><ul><li><a href="{% url 'about' %}">About us</a></li><li><a href="{% url 'seller_signup' %}">Sell your furniture</a></li>{% if user.is_staff %}<li><a href="{% url 'dashboard' %}">Dashboard</a></li>{% endif %}<li><a href="{% url 'terms' %}">Terms and conditions</a></li><li><a href="{% url 'privacy' %}">Privacy policy</a></li></ul></div>
+</div></footer>
+{% if at == 'home' or at == 'catalogue' or at == 'category' or at == 'product_detail' %}<div class="bar-compare" id="compare-bar" data-url="{% url 'compare' %}" hidden><span></span><a href="#">Compare</a><button type="button" data-compare-clear>Clear</button></div>{% endif %}
+<nav class="tabs" aria-label="Quick links">
+  <a href="{% url 'home' %}" {% if at == 'home' %}aria-current="page"{% endif %}>{% include 'store/_icon.html' with i='home' %}Home</a>
+  <a href="{% url 'catalogue' %}" {% if at == 'catalogue' or at == 'category' %}aria-current="page"{% endif %}>{% include 'store/_icon.html' with i='sofa' %}Furniture</a>
+  <a href="{% url 'cart' %}" {% if at == 'cart' %}aria-current="page"{% endif %}>{% include 'store/_icon.html' with i='cart' %}Cart<span class="badge cart-count" hidden>0</span></a>
+  <a href="{% url 'account' %}" {% if at == 'account' %}aria-current="page"{% endif %}>{% include 'store/_icon.html' with i='user' %}{% if user.is_authenticated %}Account{% else %}Log in{% endif %}</a>
+</nav>
+{% endwith %}
+{% endblock %}
+</body>
+</html>

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block title %}Compare furniture | Mjomba Furniture{% endblock %}
+{% block content %}<div class="wrap page"><h1>Compare furniture</h1>
+{% if products %}<div class="scroll"><table><thead><tr><th scope="col"><span class="sr">Detail</span></th>{% for p in products %}<th scope="col"><img src="{{ p.card_image.url }}" alt="" width="160"><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></th>{% endfor %}</tr></thead><tbody>
+<tr><th scope="row">Price</th>{% for p in products %}<td class="price">KSh {{ p.price|floatformat:"-2g" }}</td>{% endfor %}</tr>
+<tr><th scope="row">Condition</th>{% for p in products %}<td>{{ p.get_condition_display }}</td>{% endfor %}</tr>
+<tr><th scope="row">Category</th>{% for p in products %}<td>{{ p.category }}</td>{% endfor %}</tr>
+<tr><th scope="row">Sold by</th>{% for p in products %}<td>{{ p.owner_label }}</td>{% endfor %}</tr>
+<tr><th scope="row">Location</th>{% for p in products %}<td>{{ p.location }}</td>{% endfor %}</tr>
+<tr><th scope="row">Availability</th>{% for p in products %}<td>{{ p.get_availability_type_display }}</td>{% endfor %}</tr>
+<tr><th scope="row">Details</th>{% for p in products %}<td>{{ p.description|truncatechars:200 }}</td>{% endfor %}</tr>
+<tr><th scope="row"><span class="sr">Choose</span></th>{% for p in products %}<td><a class="btn small" href="{{ p.get_absolute_url }}">View</a></td>{% endfor %}</tr></tbody></table></div>
+{% else %}<div class="empty"><h2>Nothing picked yet</h2><p>Press the scales button on any item, then come back here to see them side by side.</p><a class="btn" href="{% url 'catalogue' %}">See all furniture</a></div>{% endif %}</div>{% endblock %}
