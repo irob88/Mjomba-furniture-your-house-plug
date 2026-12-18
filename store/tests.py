@@ -742,3 +742,45 @@ class Dashboard(Base, TestCase):
             call_command('backup_data', folder, stdout=io.StringIO())
         finally:
             shutil.rmtree(folder)
+
+
+@FAST
+class TeamPage(Base, TestCase):
+    def test_owner_gives_and_takes_access(self):
+        call_command('setup_shop', verbosity=0)
+        worker = self.user('worker', phone='254700111222')
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get('/dashboard/team/'), 'worker')
+        self.assertContains(self.client.get('/dashboard/team/?q=0111222'), 'worker')
+        self.client.post('/dashboard/team/', {'user': worker.pk, 'role': 'Shop managers'})
+        worker.refresh_from_db()
+        self.assertTrue(worker.is_staff and not worker.is_superuser)
+        self.assertEqual(list(worker.groups.values_list('name', flat=True)), ['Shop managers'])
+        self.client.post('/dashboard/team/', {'user': worker.pk, 'role': 'Finance'})
+        self.assertEqual(list(worker.groups.values_list('name', flat=True)), ['Finance'])
+        self.client.post('/dashboard/team/', {'user': worker.pk, 'role': 'none'})
+        worker.refresh_from_db()
+        self.assertFalse(worker.is_staff or worker.groups.exists())
+        self.assertEqual(AuditLog.objects.filter(action='Team access changed').count(), 3)
+
+    def test_only_full_admins_and_never_last_one(self):
+        call_command('setup_shop', verbosity=0)
+        manager = self.user('manager')
+        manager.is_staff = True
+        manager.save()
+        manager.groups.add(Group.objects.get(name='Shop managers'))
+        self.client.force_login(manager)
+        self.assertEqual(self.client.get('/dashboard/team/').status_code, 403)
+        self.assertEqual(self.client.post('/dashboard/team/', {'user': manager.pk, 'role': 'full'}).status_code, 403)
+        self.assertNotContains(self.client.get('/dashboard/'), '/dashboard/team/')
+        self.client.logout()
+        self.assertEqual(self.client.get('/dashboard/team/').status_code, 302)
+        with self.assertRaises(services.RuleError):
+            services.set_team_role(self.admin, 'none', self.admin)
+        second = self.user('second')
+        services.set_team_role(second, 'full', self.admin)
+        services.set_team_role(self.admin, 'none', second)
+        self.admin.refresh_from_db()
+        self.assertFalse(self.admin.is_superuser)
+        with self.assertRaises(services.RuleError):
+            services.set_team_role(second, 'none', self.admin)   # no longer a full admin

@@ -1,6 +1,7 @@
 from functools import wraps
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -347,3 +348,38 @@ def shop_settings(request):
 def history(request):
     return render(request, 'dashboard/history.html', {
         'page': _page(request, AuditLog.objects.select_related('actor'))})
+
+
+# ------------------------------------------------------------------- team
+
+def owner_only(view):
+    """The Team page: full admins only."""
+    @wraps(view)
+    def inner(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return inner
+
+
+@owner_only
+def team(request):
+    User = get_user_model()
+    if request.method == 'POST':
+        person = get_object_or_404(User, pk=request.POST.get('user'))
+        _try(request, lambda label: f'{person.username} is now: {label}.', services.set_team_role,
+             person, request.POST.get('role', ''), request.user)
+        return redirect(request.get_full_path())
+    q = request.GET.get('q', '').strip()[:100]
+    rows = User.objects.filter(is_active=True).prefetch_related('groups').order_by('-is_superuser', 'username')
+    if q:
+        rows = rows.filter(Q(username__icontains=q) | Q(email__icontains=q) | Q(first_name__icontains=q)
+                           | Q(last_name__icontains=q) | Q(customer_profile__phone_number__icontains=q))
+    else:
+        rows = rows.filter(Q(is_staff=True) | Q(is_superuser=True))
+    page = _page(request, rows)
+    for person in page:
+        person.role = services.team_role(person)
+    return render(request, 'dashboard/team.html', {'page': page, 'q': q, 'roles': services.TEAM_ROLES})

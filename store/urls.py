@@ -77,4 +77,5 @@ urlpatterns = [
     path('dashboard/referrals/<int:pk>/', dashboard.referral_action, name='dash_referral_action'),
     path('dashboard/settings/', dashboard.shop_settings, name='dash_settings'),
     path('dashboard/history/', dashboard.history, name='dash_history'),
+    path('dashboard/team/', dashboard.team, name='dash_team'),
 ]

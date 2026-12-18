@@ -471,3 +471,46 @@ def move_referral(referral, status, actor, reference='', note=''):
     referral.status, referral.note = status, (note or referral.note)[:300]
     referral.save()
     log(actor, f'Referral {status}', referral, reference or note)
+
+
+# ------------------------------------------------------------------ team
+
+TEAM_GROUPS = ('Shop staff', 'Shop managers', 'Finance')
+TEAM_ROLES = [('none', 'No access (customer only)'), ('Shop staff', 'Shop staff'),
+              ('Shop managers', 'Shop manager'), ('Finance', 'Finance'), ('full', 'Full admin')]
+
+
+def team_role(user):
+    if user.is_superuser:
+        return 'full'
+    if not user.is_staff:
+        return 'none'
+    names = [g.name for g in user.groups.all() if g.name in TEAM_GROUPS]
+    return names[0] if names else 'none'
+
+
+@transaction.atomic
+def set_team_role(user, role, by):
+    """Only a full admin may hand out access, and never to or from themselves."""
+    from django.contrib.auth.models import Group
+    if not by.is_superuser:
+        raise RuleError('Only a full admin can change the team.')
+    if role not in dict(TEAM_ROLES):
+        raise RuleError('Choose a role.')
+    if user.pk == by.pk:
+        raise RuleError('You cannot change your own access. Ask another full admin.')
+    User = get_user_model()
+    if user.is_superuser and role != 'full' and \
+            not User.objects.select_for_update().filter(is_superuser=True, is_active=True).exclude(pk=user.pk).exists():
+        raise RuleError('The shop must always have at least one full admin.')
+    before = team_role(user)
+    user.is_superuser = role == 'full'
+    user.is_staff = role != 'none'
+    user.save(update_fields=['is_superuser', 'is_staff'])
+    user.groups.remove(*Group.objects.filter(name__in=TEAM_GROUPS))
+    if role in TEAM_GROUPS:
+        group, _ = Group.objects.get_or_create(name=role)
+        user.groups.add(group)
+    labels = dict(TEAM_ROLES)
+    log(by, 'Team access changed', user.username, f'{labels[before]} to {labels[role]}')
+    return labels[role]

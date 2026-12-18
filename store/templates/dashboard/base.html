@@ -12,5 +12,6 @@
 {% if perms.store.view_referral %}<a href="{% url 'dash_referrals' %}" {% if 'dash_referral' in at %}aria-current="page"{% endif %}>Referrals</a>{% endif %}
 {% if perms.store.change_shopsettings %}<a href="{% url 'dash_settings' %}" {% if at == 'dash_settings' %}aria-current="page"{% endif %}>Settings</a>{% endif %}
 {% if perms.store.view_auditlog %}<a href="{% url 'dash_history' %}" {% if at == 'dash_history' %}aria-current="page"{% endif %}>History</a>{% endif %}
+{% if user.is_superuser %}<a href="{% url 'dash_team' %}" {% if at == 'dash_team' %}aria-current="page"{% endif %}>Team</a>{% endif %}
 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Log out</button></form></nav>{% endwith %}</div>
 <main class="dash-main" id="main">{% for m in messages %}<div class="note {{ m.tags }}" role="status">{{ m }}</div>{% endfor %}{% block content %}{% endblock %}</main></div>{% endblock %}
