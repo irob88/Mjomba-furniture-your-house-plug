@@ -11,6 +11,11 @@
   var BADGES = ['SALE', 'NEW', 'Made to order', 'Free delivery', 'Mjomba Furniture'];
   var EMOJI = ['⭐', '🔥', '✅', '❤️', '🛋️', '👍', '🎉', '💯'];
   var ASPECTS = [['Free', 0], ['Square', 1], ['4:3', 4 / 3], ['3:4', 3 / 4]];
+  // The shop logo sticker. The page passes its address (data-logo) because the live site renames static files.
+  var LOGO_URL = document.currentScript && document.currentScript.getAttribute('data-logo');
+  var logoImg = null;
+  if (LOGO_URL) { logoImg = new Image(); logoImg.src = LOGO_URL; }
+  function logoReady() { return logoImg && logoImg.complete && logoImg.naturalWidth > 0; }
 
   // Styles live in css/photo-editor.css: the site's security policy blocks inline <style>.
 
@@ -47,12 +52,17 @@
       (it.kind === 'emoji' ? '"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif' : 'Bricolage,Figtree,"Segoe UI",sans-serif');
   }
   function itemBox(ctx, it) {
+    if (it.kind === 'logo') { // size works like a font size; the logo is drawn three times taller
+      var lh = it.size * 3, lw = lh * logoImg.naturalWidth / logoImg.naturalHeight;
+      return { x: it.x - lw / 2, y: it.y - lh / 2, w: lw, h: lh };
+    }
     ctx.font = itemFont(it);
     var w = ctx.measureText(it.text).width, h = it.size * 1.15, pad = it.boxed ? it.size * 0.35 : it.size * 0.1;
     return { x: it.x - w / 2 - pad, y: it.y - h / 2 - pad, w: w + pad * 2, h: h + pad * 2 };
   }
   function drawItem(ctx, it) {
     var b = itemBox(ctx, it);
+    if (it.kind === 'logo') { ctx.drawImage(logoImg, b.x, b.y, b.w, b.h); return; }
     ctx.save();
     ctx.font = itemFont(it); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (it.boxed) {
@@ -177,6 +187,8 @@
               st.boxed = !st.boxed; var s = st.items[st.sel]; if (s && s.kind === 'text') s.boxed = st.boxed; build(); draw();
             } } })])));
           } else {
+            if (logoReady()) panel.appendChild(el('div', { class: 'pe-row' }, [el('button', { type: 'button', class: 'logo', 'aria-label': 'Mjomba logo sticker',
+              on: { click: function () { addItem({ kind: 'logo', boxed: false }); } } }, [el('img', { src: LOGO_URL, alt: '' })])]));
             panel.appendChild(el('div', { class: 'pe-row' }, BADGES.map(function (t) {
               return el('button', { type: 'button', text: t, on: { click: function () { addItem({ kind: 'badge', text: t, color: '#ffffff', bg: t === 'SALE' ? '#c62828' : PURPLE, boxed: true }); } } });
             })));
@@ -195,7 +207,7 @@
         function addItem(it) {
           var c = st.crop;
           it.x = c.x + c.w / 2; it.y = c.y + c.h / 2;
-          it.size = Math.min(c.w, c.h) * (it.kind === 'emoji' ? 0.14 : 0.08);
+          it.size = Math.min(c.w, c.h) * (it.kind === 'emoji' ? 0.14 : it.kind === 'logo' ? 0.1 : 0.08);
           if (!it.color) it.color = '#ffffff';
           st.items.push(it); st.sel = st.items.length - 1; build(); draw();
         }
