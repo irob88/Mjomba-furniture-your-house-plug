@@ -83,6 +83,10 @@ class ShopSettings(models.Model):
     reservation_hours = models.PositiveIntegerField(
         'Hours a confirmed order holds stock', default=48, validators=[MinValueValidator(1)])
 
+    # The shop owner. Nobody else can change this account or its access.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                              editable=False, related_name='+')
+
     class Meta:
         verbose_name_plural = 'shop settings'
 

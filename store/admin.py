@@ -1,10 +1,12 @@
 """The raw records. Daily work happens in /dashboard/, which applies the business
 rules, so money records can be read here but not changed."""
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin
 
 from .models import (
     AuditLog, Category, CustomerProfile, ListingPayment, Order, OrderItem, OrderPayment, Product,
-    ProductImage, Referral, Sale, SellerProfile,
+    ProductImage, Referral, Sale, SellerProfile, ShopSettings,
 )
 
 
@@ -100,3 +102,39 @@ class ReferralAdmin(ReadOnly, admin.ModelAdmin):
 class AuditLogAdmin(ReadOnly, admin.ModelAdmin):
     list_display = ('created_at', 'actor', 'action', 'target', 'detail')
     list_filter = ('action',)
+
+
+class OwnerProtectedUserAdmin(UserAdmin):
+    """Only the shop owner may touch the owner's account or hand out Full admin."""
+
+    def _owner_id(self):
+        return ShopSettings.load().owner_id
+
+    def _is_owner(self, request):
+        owner_id = self._owner_id()
+        return not owner_id or request.user.pk == owner_id
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.pk == self._owner_id() and request.user.pk != obj.pk:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.pk == self._owner_id():
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None and obj.pk == self._owner_id():
+            fields += ['is_superuser', 'is_staff', 'is_active', 'groups', 'user_permissions']
+        elif not self._is_owner(request):
+            fields += ['is_superuser', 'user_permissions']
+        return fields
+
+    def delete_queryset(self, request, queryset):
+        super().delete_queryset(request, queryset.exclude(pk=self._owner_id()))
+
+
+admin.site.unregister(get_user_model())
+admin.site.register(get_user_model(), OwnerProtectedUserAdmin)

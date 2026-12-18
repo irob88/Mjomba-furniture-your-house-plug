@@ -499,6 +499,11 @@ def set_team_role(user, role, by):
         raise RuleError('Choose a role.')
     if user.pk == by.pk:
         raise RuleError('You cannot change your own access. Ask another full admin.')
+    owner_id = ShopSettings.load().owner_id
+    if user.pk == owner_id:
+        raise RuleError("This is the shop owner's account. Nobody can change its access.")
+    if (role == 'full' or user.is_superuser) and owner_id and by.pk != owner_id:
+        raise RuleError('Only the shop owner can give or remove Full admin.')
     User = get_user_model()
     if user.is_superuser and role != 'full' and \
             not User.objects.select_for_update().filter(is_superuser=True, is_active=True).exclude(pk=user.pk).exists():

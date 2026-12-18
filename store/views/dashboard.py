@@ -382,4 +382,8 @@ def team(request):
     page = _page(request, rows)
     for person in page:
         person.role = services.team_role(person)
-    return render(request, 'dashboard/team.html', {'page': page, 'q': q, 'roles': services.TEAM_ROLES})
+    owner_id = ShopSettings.load().owner_id
+    is_owner = request.user.pk == owner_id or not owner_id
+    roles = services.TEAM_ROLES if is_owner else [r for r in services.TEAM_ROLES if r[0] != 'full']
+    return render(request, 'dashboard/team.html', {
+        'page': page, 'q': q, 'roles': roles, 'owner_id': owner_id, 'is_owner': is_owner})

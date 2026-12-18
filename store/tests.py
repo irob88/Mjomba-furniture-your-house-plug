@@ -784,3 +784,45 @@ class TeamPage(Base, TestCase):
         self.assertFalse(self.admin.is_superuser)
         with self.assertRaises(services.RuleError):
             services.set_team_role(second, 'none', self.admin)   # no longer a full admin
+
+
+@FAST
+class ShopOwner(Base, TestCase):
+    def setUp(self):
+        super().setUp()
+        call_command('setup_shop', verbosity=0)
+        shop = ShopSettings.load()
+        shop.owner = self.admin
+        shop.save()
+        self.other = self.user('other')
+        services.set_team_role(self.other, 'full', self.admin)
+
+    def test_other_full_admin_cannot_touch_owner(self):
+        with self.assertRaises(services.RuleError):
+            services.set_team_role(self.admin, 'none', self.other)
+        helper = self.user('helper')
+        with self.assertRaises(services.RuleError):
+            services.set_team_role(helper, 'full', self.other)
+        services.set_team_role(helper, 'Shop staff', self.other)   # smaller roles are fine
+        self.client.force_login(self.other)
+        page = self.client.get('/dashboard/team/')
+        self.assertContains(page, 'Owner')
+        self.assertNotContains(page, 'value="full"')
+        self.client.post('/dashboard/team/', {'user': self.admin.pk, 'role': 'none'})
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_superuser and self.admin.is_active)
+        # The raw /admin/ screen is locked too: no edits, no password change, no delete.
+        url = f'/admin/auth/user/{self.admin.pk}/'
+        self.client.post(url + 'change/', {'username': 'hijack', 'is_superuser': '', 'is_active': ''})
+        self.client.post(url + 'password/', {'password1': 'Newpass!2345', 'password2': 'Newpass!2345'})
+        self.client.post(url + 'delete/', {'post': 'yes'})
+        self.client.post('/admin/auth/user/', {'action': 'delete_selected', '_selected_action': [self.admin.pk],
+                                               'post': 'yes'})
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.username, 'boss')
+        self.assertTrue(self.admin.is_superuser and self.admin.is_active and self.admin.check_password('pw'))
+
+    def test_owner_can_remove_full_admin(self):
+        services.set_team_role(self.other, 'none', self.admin)
+        self.other.refresh_from_db()
+        self.assertFalse(self.other.is_superuser or self.other.is_staff)
