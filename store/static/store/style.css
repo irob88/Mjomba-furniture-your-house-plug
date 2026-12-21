@@ -84,6 +84,9 @@ img { max-width: 100%; display: block; }
 .chips a { display: block; padding: .6rem 1rem; border: 1.5px solid var(--lilac-line); border-radius: 999px; text-decoration: none; font-weight: 600; background: #fff; }
 .chips a:hover, .chips a[aria-current] { background: var(--purple); border-color: var(--purple); color: #fff; }
 @media (max-width: 800px) { .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding-inline: 1rem; scrollbar-width: none; } .chips a { white-space: nowrap; } }
+.subchips { margin-top: .7rem; }
+.subchips a { padding: .4rem .85rem; font-size: .9rem; border-style: dashed; }
+.subchips a[aria-current] { border-style: solid; }
 .sell { background: var(--mahogany); color: #fff; } .sell .wrap { display: flex; flex-wrap: wrap; gap: 1.5rem; justify-content: space-between; align-items: center; }
 .sell p { margin: 0; } .sell .btn { background: #fff; color: var(--mahogany); border-color: #fff; } .sell .btn:hover { background: var(--mahogany-tint); }
 

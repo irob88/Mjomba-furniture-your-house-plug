@@ -58,8 +58,9 @@ class Base:
             kw['seller'] = self.seller(f'seller-{name}'.replace(' ', ''))
         if ownership != 'business-owned':
             kw.setdefault('listing_expires_at', timezone.now() + timedelta(days=1))
+        kw.setdefault('category', self.category)
         return Product.objects.create(
-            name=name, category=self.category, description='Nice', price=price, ownership=ownership,
+            name=name, description='Nice', price=price, ownership=ownership,
             condition='new', image='products/x.jpg', **kw)
 
     def order(self, lines, phone='254722000222', **kw):
@@ -826,3 +827,45 @@ class ShopOwner(Base, TestCase):
         services.set_team_role(self.other, 'none', self.admin)
         self.other.refresh_from_db()
         self.assertFalse(self.other.is_superuser or self.other.is_staff)
+
+
+class SubCategories(Base, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.beds = Category.objects.create(name='Beds')
+        self.panel = Category.objects.create(name='Panel beds', parent=self.beds)
+        self.tufted = Category.objects.create(name='Tufted beds', parent=self.beds)
+
+    def test_main_page_shows_items_from_every_type_inside_it(self):
+        self.product('Panel one', category=self.panel)
+        self.product('Tufted one', category=self.tufted)
+        page = self.client.get(self.beds.get_absolute_url()).content.decode()
+        self.assertIn('Panel one', page)
+        self.assertIn('Tufted one', page)
+        self.assertIn('Panel beds', page)        # the type chips
+
+    def test_type_page_shows_only_its_own_items(self):
+        self.product('Panel one', category=self.panel)
+        self.product('Tufted one', category=self.tufted)
+        page = self.client.get(self.panel.get_absolute_url()).content.decode()
+        self.assertIn('Panel one', page)
+        self.assertNotIn('Tufted one', page)
+
+    def test_menu_lists_main_categories_only(self):
+        page = self.client.get('/').content.decode()
+        self.assertIn('>Beds<', page)
+        self.assertNotIn('>Panel beds<', page)
+
+    def test_breadcrumb_names_the_main_category(self):
+        item = self.product('Panel one', category=self.panel)
+        page = self.client.get(item.get_absolute_url()).content.decode()
+        self.assertIn(self.beds.get_absolute_url(), page)
+
+    def test_a_type_cannot_hold_types_of_its_own(self):
+        from .forms import CategoryForm
+        form = CategoryForm(instance=self.panel)
+        self.assertNotIn(self.panel, form.fields['parent'].queryset)
+        self.assertNotIn(self.tufted, form.fields['parent'].queryset)
+        form = CategoryForm({'name': 'Beds', 'parent': Category.objects.create(name='Tables').pk,
+                             'position': 0}, instance=self.beds)
+        self.assertFalse(form.is_valid())

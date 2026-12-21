@@ -111,12 +111,20 @@ class ShopSettings(models.Model):
 class Category(models.Model):
     name = models.CharField(max_length=100)
     slug = models.SlugField(unique=True, blank=True)
+    parent = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.PROTECT, related_name='children',
+        verbose_name='Inside',
+        help_text='Leave empty for a main category. Choose one (e.g. Beds) to make this a type within it.')
     description = models.TextField(blank=True)
     position = models.PositiveIntegerField(default=0, help_text='Lower numbers come first')
 
     class Meta:
         ordering = ['position', 'name']
         verbose_name_plural = 'categories'
+
+    def family(self):
+        """This category and the types inside it."""
+        return [self, *self.children.all()]
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -127,7 +135,7 @@ class Category(models.Model):
         return reverse('category', args=[self.slug])
 
     def __str__(self):
-        return self.name
+        return f'{self.parent.name} › {self.name}' if self.parent_id else self.name
 
 
 class CustomerProfile(models.Model):

@@ -250,8 +250,23 @@ class StaffProductForm(ProductForm):
 class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
-        fields = ('name', 'description', 'position')
+        fields = ('name', 'parent', 'description', 'position')
         widgets = {'description': forms.Textarea(attrs={'rows': 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only one level: a type sits inside a main category, never inside another type.
+        mains = Category.objects.filter(parent=None)
+        if self.instance.pk:
+            mains = mains.exclude(pk=self.instance.pk)
+        self.fields['parent'].queryset = mains
+        self.fields['parent'].empty_label = 'Nothing (main category)'
+
+    def clean_parent(self):
+        parent = self.cleaned_data.get('parent')
+        if parent and self.instance.pk and self.instance.children.exists():
+            raise forms.ValidationError('This category has its own types inside it, so it must stay a main category.')
+        return parent
 
 
 class ShopSettingsForm(forms.ModelForm):

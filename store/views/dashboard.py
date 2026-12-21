@@ -173,7 +173,7 @@ def categories(request, pk=None):
             category.delete()
             messages.success(request, 'Category deleted.')
         except ProtectedError:
-            messages.error(request, 'This category still has products. Move them first.')
+            messages.error(request, 'This category still has products or types inside it. Move them first.')
         return redirect('dash_categories')
     form = CategoryForm(request.POST or None, instance=category)
     if request.method == 'POST' and form.is_valid():
@@ -182,7 +182,18 @@ def categories(request, pk=None):
         return redirect('dash_categories')
     return render(request, 'dashboard/categories.html', {
         'form': form, 'category': category,
-        'categories': Category.objects.annotate(n=Count('products'))})
+        'categories': _grouped(Category.objects.select_related('parent').annotate(n=Count('products')))})
+
+
+def _grouped(categories):
+    """Main categories, each followed by the types inside it."""
+    rows = list(categories)
+    mains = [c for c in rows if not c.parent_id]
+    ordered = []
+    for main in mains:
+        ordered.append(main)
+        ordered.extend(c for c in rows if c.parent_id == main.pk)
+    return ordered
 
 
 # ---------------------------------------------------------------- sellers

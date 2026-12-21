@@ -43,7 +43,7 @@ def catalogue(request, slug=None):
     get = request.GET
     products = Product.objects.public().select_related('category')
     if category:
-        products = products.filter(category=category)
+        products = products.filter(category__in=category.family())
     q = get.get('q', '').replace('\x00', '').strip()[:100]
     for word in q.split():
         products = products.filter(
@@ -63,7 +63,8 @@ def catalogue(request, slug=None):
     params = get.copy()
     params.pop('page', None)
     return render(request, 'store/catalogue.html', {
-        'category': category, 'page': page, 'q': q, 'sort': sort,
+        'category': category, 'page': page,
+        'subcategories': (category.parent or category).children.all() if category else [], 'q': q, 'sort': sort,
         'sorts': [(k, v[0]) for k, v in SORTS.items()],
         'conditions': Product.CONDITION_CHOICES, 'ownerships': Product.OWNERSHIP_CHOICES,
         'filtered': any((low is not None, high is not None, condition, ownership)),

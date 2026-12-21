@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}{% if category %}{{ category.name }}{% elif q %}Search: {{ q }}{% else %}All furniture{% endif %} | Mjomba Furniture{% endblock %}
 {% block content %}<div class="wrap page">
-<h1>{% if category %}{{ category.name }}{% elif q %}Results for “{{ q }}”{% else %}All furniture{% endif %}</h1>
+<h1>{% if category %}{% if category.parent %}<a href="{{ category.parent.get_absolute_url }}" class="muted">{{ category.parent.name }}</a> / {% endif %}{{ category.name }}{% elif q %}Results for “{{ q }}”{% else %}All furniture{% endif %}</h1>
 {% if category.description %}<p class="muted">{{ category.description }}</p>{% endif %}
-<ul class="chips"><li><a href="{% url 'catalogue' %}" {% if not category %}aria-current="page"{% endif %}>All</a></li>{% for c in nav_categories %}<li><a href="{{ c.get_absolute_url }}" {% if c == category %}aria-current="page"{% endif %}>{{ c.name }}</a></li>{% endfor %}</ul>
+<ul class="chips"><li><a href="{% url 'catalogue' %}" {% if not category %}aria-current="page"{% endif %}>All</a></li>{% for c in nav_categories %}<li><a href="{{ c.get_absolute_url }}" {% if c == category or c == category.parent %}aria-current="page"{% endif %}>{{ c.name }}</a></li>{% endfor %}</ul>
+{% if subcategories %}<ul class="chips subchips" aria-label="Types of {{ category.parent.name|default:category.name|lower }}"><li><a href="{{ category.parent.get_absolute_url|default:category.get_absolute_url }}" {% if not category.parent %}aria-current="page"{% endif %}>All {{ category.parent.name|default:category.name|lower }}</a></li>{% for c in subcategories %}<li><a href="{{ c.get_absolute_url }}" {% if c == category %}aria-current="page"{% endif %}>{{ c.name }}</a></li>{% endfor %}</ul>{% endif %}
 <div class="shop-layout">
 <details class="filters" open id="filters"{% if filtered %} data-keep{% endif %}><summary>Filter and sort</summary>
 <form>{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
