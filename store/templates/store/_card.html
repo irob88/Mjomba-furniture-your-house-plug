@@ -3,6 +3,6 @@
   <div class="photo">{% if product.image %}<img src="{{ product.card_image.url }}" alt="" loading="lazy">{% endif %}</div>
   <h3><a href="{{ product.get_absolute_url }}">{{ product.name }}</a></h3>
   <p class="price">KSh {{ product.price|floatformat:"-2g" }}</p>
-  <p class="meta">{{ product.owner_label }}<br>{{ product.get_condition_display }}, {{ product.location }}</p>
+  <p class="meta">{{ product.owner_label }}<br>{{ product.get_condition_display }}, {{ product.location }}{% if product.condition == 'second-hand' %}<br><strong class="nopay">Never pay in advance</strong>{% endif %}</p>
   <div class="actions"><button type="button" class="btn small" data-add="{{ product.pk }}" data-max="{% if product.availability_type == 'ready-stock' %}{{ product.free_stock }}{% else %}99{% endif %}" aria-label="Add {{ product.name }} to cart" {% if product.free_stock == 0 and product.availability_type == 'ready-stock' %}disabled{% endif %}>Add to cart</button><button type="button" class="btn small plain compare-btn" data-compare="{{ product.pk }}" aria-pressed="false" aria-label="Compare {{ product.name }}" title="Compare">{% include 'store/_icon.html' with i='compare' %}</button></div>
 </article>

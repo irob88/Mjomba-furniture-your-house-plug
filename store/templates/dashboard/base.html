@@ -7,6 +7,7 @@
 <a href="{% url 'dash_products' %}" {% if 'dash_product' in at %}aria-current="page"{% endif %}>Products</a>
 {% if perms.store.change_category %}<a href="{% url 'dash_categories' %}" {% if 'dash_categor' in at %}aria-current="page"{% endif %}>Categories</a>{% endif %}
 {% if perms.store.view_sellerprofile %}<a href="{% url 'dash_sellers' %}" {% if 'dash_seller' in at %}aria-current="page"{% endif %}>Sellers</a>{% endif %}
+{% if perms.store.view_sellerprofile %}<a href="{% url 'dash_reports' %}" {% if at == 'dash_reports' %}aria-current="page"{% endif %}>Reports</a>{% endif %}
 {% if perms.store.view_sale %}<a href="{% url 'dash_sales' %}" {% if 'dash_sale' in at %}aria-current="page"{% endif %}>Sales</a>{% endif %}
 {% if perms.store.view_listingpayment %}<a href="{% url 'dash_payments' %}" {% if 'dash_payment' in at %}aria-current="page"{% endif %}>Listing fees</a>{% endif %}
 {% if perms.store.view_referral %}<a href="{% url 'dash_referrals' %}" {% if 'dash_referral' in at %}aria-current="page"{% endif %}>Referrals</a>{% endif %}

@@ -685,6 +685,35 @@ class Referral(models.Model):
         return f'{self.referrer} - KSh {self.amount}'
 
 
+class SellerReport(models.Model):
+    """A buyer telling us about a seller who asked for money early, or worse."""
+
+    REASON_CHOICES = [
+        ('advance', 'Asked me to pay before I saw the item'),
+        ('deposit', 'Asked for a deposit, booking fee or transport fee'),
+        ('misleading', 'The item is not as described'),
+        ('fake-payment', 'Suspicious payment message'),
+        ('other', 'Something else suspicious'),
+    ]
+    STATUS_CHOICES = [('new', 'New'), ('reviewed', 'Reviewed')]
+
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, related_name='reports')
+    # Kept as text too, so the report still makes sense if the listing goes.
+    item_name = models.CharField(max_length=200)
+    seller_name = models.CharField(max_length=200)
+    reason = models.CharField('What happened?', max_length=20, choices=REASON_CHOICES)
+    details = models.TextField('Tell us more', max_length=1000)
+    phone = models.CharField(max_length=20, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='new')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.seller_name}: {self.item_name}'[:200]
+
+
 class AuditLog(models.Model):
     """Who did what. Never edited or deleted through the site."""
 

@@ -15,7 +15,8 @@ from django.views.decorators.http import require_POST
 from .. import mpesa, services
 from ..forms import CategoryForm, OrderPaymentForm, SaleForm, ShopSettingsForm, StaffProductForm
 from ..models import (
-    AuditLog, Category, ListingPayment, Order, Product, Referral, Sale, SellerProfile, ShopSettings,
+    AuditLog, Category, ListingPayment, Order, Product, Referral, Sale, SellerProfile, SellerReport,
+    ShopSettings,
 )
 
 TOTAL = ExpressionWrapper(F('quantity_sold') * F('unit_price'), output_field=DecimalField())
@@ -67,6 +68,7 @@ def home(request):
         'todo': {
             'sellers': SellerProfile.objects.filter(status='pending').count(),
             'listings': Product.objects.filter(status='pending').count(),
+            'reports': SellerReport.objects.filter(status='new').count(),
             'payments': ListingPayment.objects.filter(status='pending').count(),
             'orders': Order.objects.filter(status='new').count(),
             'referrals': Referral.objects.filter(status='pending').count(),
@@ -325,6 +327,24 @@ def payment_action(request, pk):
         _try(request, 'Payment rejected.', services.close_listing_payment, payment, 'failed', request.user,
              'We could not find this payment.')
     return redirect('dash_payments')
+
+
+@staff('view_sellerprofile')
+def reports(request):
+    return render(request, 'dashboard/reports.html', {
+        'page': _page(request, SellerReport.objects.select_related('product').order_by('status', '-created_at'))})
+
+
+@staff('change_sellerprofile')
+@require_POST
+def report_action(request, pk):
+    report = get_object_or_404(SellerReport, pk=pk)
+    if report.status == 'new':
+        report.status = 'reviewed'
+        report.save(update_fields=['status'])
+        services.log(request.user, 'Report reviewed', report, report.get_reason_display())
+        messages.success(request, 'Report marked as reviewed.')
+    return redirect('dash_reports')
 
 
 @staff('view_referral')

@@ -1,6 +1,7 @@
 import json
 from decimal import Decimal, InvalidOperation
 
+from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
@@ -9,7 +10,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from .. import services, throttle
-from ..forms import CheckoutForm
+from ..forms import CheckoutForm, ReportForm
 from ..models import Category, Order, Product
 
 SORTS = {
@@ -84,13 +85,46 @@ def product_detail(request, slug):
     share = request.build_absolute_uri(product.get_absolute_url())
     if request.user.is_authenticated and not product.is_external:
         share += f'?ref={services.profile_for(request.user).referral_code}'
-    text = f'Hello Mjomba Furniture! I am interested in {product.name} (KSh {product.price:,.0f}). ' \
-           f'{request.build_absolute_uri(product.get_absolute_url())}'
     return render(request, 'store/product_detail.html', {
         'product': product, 'live': live, 'share_url': share,
-        'enquiry_url': services.whatsapp_link(text),
+        'enquiry_url': _enquiry_url(request, product),
         'related': Product.objects.public().filter(category=product.category).exclude(pk=product.pk)[:4],
     })
+
+
+def _enquiry_url(request, product):
+    return services.whatsapp_link(
+        f'Hello Mjomba Furniture! I am interested in {product.name} (KSh {product.price:,.0f}). '
+        f'{request.build_absolute_uri(product.get_absolute_url())}')
+
+
+@require_GET
+def ask(request, slug):
+    """Second-hand items: on to WhatsApp only after the buyer accepts the safety rules."""
+    product = get_object_or_404(Product.objects.public(), slug=slug)
+    if product.condition == 'second-hand' and not request.GET.get('agree'):
+        messages.error(request, 'Please tick the box to confirm the safety rules first.')
+        return redirect(product)
+    return redirect(_enquiry_url(request, product))
+
+
+def report(request, slug):
+    product = get_object_or_404(
+        Product.objects.filter(Q(pk__in=Product.objects.public().values('pk')) | Q(status='sold')), slug=slug)
+    form = ReportForm(request.POST or None)
+    ip = throttle.client_ip(request)
+    if request.method == 'POST' and form.is_valid():
+        if throttle.blocked('report', ip, 10):
+            form.add_error(None, 'Too many reports from here. Please call or WhatsApp us instead.')
+        else:
+            throttle.count('report', ip, 3600)
+            form.instance.product = product
+            form.instance.item_name = product.name[:200]
+            form.instance.seller_name = (
+                product.seller.business_name if product.seller else product.owner_label)[:200]
+            form.save()
+            return render(request, 'store/report.html', {'product': product, 'sent': True})
+    return render(request, 'store/report.html', {'product': product, 'form': form})
 
 
 def _ids(text, limit):
@@ -114,7 +148,7 @@ def cart_data(request):
     products = Product.objects.public().filter(pk__in=_ids(request.GET.get('ids'), 50))
     response = JsonResponse({'products': [{
         'id': p.pk, 'name': p.name, 'price': str(p.price), 'url': p.get_absolute_url(),
-        'image': p.card_image.url if p.card_image else '', 'owner': p.owner_label,
+        'image': p.card_image.url if p.card_image else '', 'owner': p.owner_label, 'used': p.condition == 'second-hand',
         'max': p.free_stock if p.availability_type == 'ready-stock' else 99,
     } for p in products]})
     response['Cache-Control'] = 'no-store'
@@ -151,13 +185,16 @@ def cart(request):
     elif form.is_valid():
         data = form.cleaned_data
         referrer = services.find_referrer(data['referral'])
-        if data['referral'] and not referrer:
+        lines = _read_lines(request.POST.get('lines'))
+        if not request.POST.get('agree') and Product.objects.filter(pk__in=lines, condition='second-hand').exists():
+            form.add_error(None, 'Your cart has a second-hand item. Please tick the box to confirm the safety rules.')
+        elif data['referral'] and not referrer:
             form.add_error('referral', 'We could not find that person. Check it, or leave this empty.')
         else:
             services.release_expired_orders()
             try:
                 order = services.create_order(
-                    lines=_read_lines(request.POST.get('lines')), name=data['name'], phone=data['phone'],
+                    lines=lines, name=data['name'], phone=data['phone'],
                     location=data['location'], note=data['note'], user=request.user, referrer=referrer,
                     source='link' if data['referral'].upper() == request.session.get('ref') else 'typed')
             except services.RuleError as error:
@@ -196,7 +233,7 @@ def robots(request):
 
 
 def sitemap(request):
-    urls = [reverse('home'), reverse('catalogue'), reverse('services')]
+    urls = [reverse('home'), reverse('catalogue'), reverse('services'), reverse('second_hand')]
     urls += [c.get_absolute_url() for c in Category.objects.all()]
     urls += [p.get_absolute_url() for p in Product.objects.public()[:5000]]
     return render(request, 'store/sitemap.xml',

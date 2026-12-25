@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from . import services, throttle
-from .models import Category, CustomerProfile, Product, ProductImage, SellerProfile, ShopSettings
+from .models import Category, CustomerProfile, Product, ProductImage, SellerProfile, SellerReport, ShopSettings
 from .photos import clean_photo, clean_video
 
 User = get_user_model()
@@ -108,6 +108,16 @@ class CheckoutForm(forms.Form):
                                help_text='Their phone number or referral code.')
     note = forms.CharField(label='Anything we should know? (optional)', max_length=500, required=False,
                            widget=forms.Textarea(attrs={'rows': 2}))
+
+
+class ReportForm(forms.ModelForm):
+    phone = PhoneField(label='Your phone number (optional)', max_length=20, required=False,
+                       help_text='Only if you are happy for us to call you about this.')
+
+    class Meta:
+        model = SellerReport
+        fields = ('reason', 'details', 'phone')
+        widgets = {'details': forms.Textarea(attrs={'rows': 4})}
 
 
 class ManyFilesInput(forms.ClearableFileInput):

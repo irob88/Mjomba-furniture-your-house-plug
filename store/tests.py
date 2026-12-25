@@ -19,7 +19,8 @@ from PIL import Image
 
 from . import mpesa, services
 from .models import (
-    AuditLog, Category, CustomerProfile, ListingPayment, Order, Product, Referral, Sale, SellerProfile, ShopSettings,
+    AuditLog, Category, CustomerProfile, ListingPayment, Order, Product, Referral, Sale, SellerProfile, SellerReport,
+    ShopSettings,
 )
 
 MEDIA = tempfile.mkdtemp()
@@ -403,13 +404,69 @@ class ShopPages(Base, TestCase):
     def test_every_public_page_opens(self):
         p = self.product(is_popular=True)
         for url in ['/', '/furniture/', self.category.get_absolute_url(), p.get_absolute_url(), '/cart/',
-                    f'/compare/?ids={p.pk}', '/services/', '/about/', '/contact/', '/terms/', '/privacy/', '/accounts/signup/',
+                    f'/compare/?ids={p.pk}', '/services/', '/about/', '/contact/', '/second-hand-policy/', '/terms/', '/privacy/', '/accounts/signup/',
                     '/accounts/seller/', '/accounts/login/', '/accounts/reset/', '/healthz', '/robots.txt',
                     '/sitemap.xml']:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200, url)
             self.assertIn("default-src 'self'", response['Content-Security-Policy'])
         self.assertEqual(self.client.get('/nope/').status_code, 404)
+
+    def test_second_hand_items_warn_against_paying_early(self):
+        new, used = self.product('New sofa'), self.product('Used sofa', availability_type='made-to-order')
+        type(used).objects.filter(pk=used.pk).update(condition='second-hand')
+        self.assertNotContains(self.client.get(new.get_absolute_url()), 'Inspect and receive the item')
+        page = self.client.get(used.get_absolute_url())
+        self.assertContains(page, 'Never pay in advance')
+        self.assertNotContains(page, 'interested%20in%20Used')
+        self.assertContains(self.client.get('/furniture/'), 'Never pay in advance', 1)
+        self.assertNotContains(page, 'paying a deposit')
+
+    def used(self, **kw):
+        item = self.product('Used bed', **kw)
+        item.condition = 'second-hand'
+        item.save()
+        return item
+
+    def test_second_hand_contact_needs_the_box_ticked(self):
+        url = self.used().get_absolute_url() + 'ask/'
+        self.assertRedirects(self.client.get(url), url[:-4])
+        self.assertTrue(self.client.get(url + '?agree=yes')['Location'].startswith('https://wa.me/'))
+
+    def test_second_hand_checkout_needs_the_box_ticked(self):
+        used, new = self.used(), self.product('New bed')
+
+        def send(item, **extra):
+            return self.client.post('/cart/', {
+                'name': 'A', 'phone': '0722000333', 'location': 'Ruiru',
+                'lines': json.dumps([{'id': item.pk, 'quantity': 1}]), **extra})
+        self.assertContains(send(used), 'confirm the safety rules')
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(send(used, agree='yes').status_code, 302)
+        self.assertEqual(send(new).status_code, 302)
+
+    def test_report_a_seller(self):
+        cache.clear()
+        item = self.used(ownership='external-online')
+        page = item.get_absolute_url()
+        self.assertContains(self.client.get(page), page + 'report/')
+        self.assertNotContains(self.client.get(self.product('Own').get_absolute_url()), 'Report seller')
+        self.assertContains(self.client.post(page + 'report/', {'reason': 'deposit'}), 'required')
+        self.assertContains(self.client.post(page + 'report/', {'reason': 'deposit', 'details': '<b>1000 first'}), 'Thank you')
+        report = SellerReport.objects.get()
+        self.assertEqual((report.product, report.seller_name), (item, item.seller.business_name))
+        action = f'/dashboard/reports/{report.pk}/'
+        self.assertEqual(self.client.post(action).status_code, 302)
+        self.client.force_login(self.user('nosy'))
+        self.assertEqual(self.client.get('/dashboard/reports/').status_code, 403)
+        self.assertEqual(self.client.post(action).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get('/dashboard/reports/'), '&lt;b&gt;1000 first')
+        self.assertContains(self.client.get('/dashboard/'), 'Seller reports')
+        self.client.post(action)
+        report.refresh_from_db()
+        self.assertEqual(report.status, 'reviewed')
+        cache.clear()
 
     def test_search_filters_and_bad_input(self):
         self.product('Blue sofa', 3000)

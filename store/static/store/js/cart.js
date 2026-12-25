@@ -127,6 +127,8 @@ async function showCart() {
           el('button', { type: 'button', className: 'link', textContent: 'Remove', ariaLabel: 'Remove ' + p.name, onclick: () => { saveCart(kept.filter(i => i !== item)); showCart(); } }))));
   }));
   document.getElementById('cart-total').textContent = money(total);
+  const used = kept.some(i => live.get(i.id).used), agree = document.getElementById('agree-used');
+  agree.hidden = !used; agree.querySelector('input').required = used;
   document.getElementById('cart-input').value = JSON.stringify(kept);
   full.hidden = false; empty.hidden = true;
 }
