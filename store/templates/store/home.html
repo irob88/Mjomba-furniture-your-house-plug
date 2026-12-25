@@ -2,7 +2,7 @@
 {% block title %}Mjomba Furniture | New and second-hand furniture in Nairobi{% endblock %}
 {% block content %}
 <section class="hero"><div class="wrap">
-  <div class="hero-copy"><p class="welcome">WELCOME TO MJOMBA FURNITURE</p><h1>Make Your House Feel Like Home</h1><p>Discover quality new and second-hand furniture in Nairobi, from us and from sellers we have approved. Pick what you like and order on WhatsApp.</p><div class="row"><a class="btn" href="{% url 'catalogue' %}">See all furniture</a><a class="btn plain" href="{% url 'catalogue' %}?condition=second-hand">Second-hand only</a></div></div>
+  <div class="hero-copy"><p class="welcome">WELCOME TO MJOMBA FURNITURE</p><h1>Make Your House Feel Like Home</h1><p>Discover quality new and second-hand furniture in Nairobi<span class="more">, from us and from sellers we have approved. Pick what you like and order on WhatsApp</span>.</p><div class="row"><a class="btn" href="{% url 'catalogue' %}">See all furniture</a><a class="btn plain" href="{% url 'catalogue' %}?condition=second-hand">Second-hand only</a></div></div>
   {% if hero %}<div class="arch"><a href="{{ hero.get_absolute_url }}"><img src="{{ hero.image.url }}" alt="{{ hero.name }}" fetchpriority="high"><span class="tag-line">{{ hero.name }}, KSh {{ hero.price|floatformat:"-2g" }}</span></a></div>{% endif %}
 </div></section>
 <section class="section wrap"><h2>Shop by room or type</h2><ul class="chips">{% for c in nav_categories %}<li><a href="{{ c.get_absolute_url }}">{{ c.name }}</a></li>{% endfor %}</ul></section>
