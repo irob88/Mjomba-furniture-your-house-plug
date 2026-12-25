@@ -8,5 +8,6 @@
 <section class="section wrap"><h2>Shop by room or type</h2><ul class="chips">{% for c in nav_categories %}<li><a href="{{ c.get_absolute_url }}">{{ c.name }}</a></li>{% endfor %}</ul></section>
 {% if popular_products %}<section class="wrap" id="popular"><h2>Popular with our customers</h2><div class="grid">{% for product in popular_products %}{% include 'store/_card.html' %}{% endfor %}</div></section>{% endif %}
 <section class="section wrap" id="new-arrivals"><div class="row between"><h2>Just in</h2><a href="{% url 'catalogue' %}">See everything</a></div>{% if new_arrivals %}<div class="grid">{% for product in new_arrivals %}{% include 'store/_card.html' %}{% endfor %}</div>{% else %}<div class="empty"><p>New furniture is on its way. Message us on WhatsApp to ask for something specific.</p></div>{% endif %}</section>
+<section class="section wrap" id="services"><h2>We also repair furniture and mount TVs</h2>{% include 'store/_services.html' %}</section>
 <section class="section sell"><div class="wrap"><div><h2>Have furniture to sell?</h2><p>List it here and reach buyers across Nairobi. Your first listing is free for {{ shop.free_listing_hours }} hours.</p></div><a class="btn" href="{% url 'seller_home' %}">Start selling</a></div></section>
 {% endblock %}

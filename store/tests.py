@@ -403,7 +403,7 @@ class ShopPages(Base, TestCase):
     def test_every_public_page_opens(self):
         p = self.product(is_popular=True)
         for url in ['/', '/furniture/', self.category.get_absolute_url(), p.get_absolute_url(), '/cart/',
-                    f'/compare/?ids={p.pk}', '/about/', '/contact/', '/terms/', '/privacy/', '/accounts/signup/',
+                    f'/compare/?ids={p.pk}', '/services/', '/about/', '/contact/', '/terms/', '/privacy/', '/accounts/signup/',
                     '/accounts/seller/', '/accounts/login/', '/accounts/reset/', '/healthz', '/robots.txt',
                     '/sitemap.xml']:
             response = self.client.get(url)

@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block title %}Furniture repair and TV mounting in Nairobi | Mjomba Furniture{% endblock %}
+{% block description %}Furniture refurbishing, furniture repair and TV mounting in Nairobi. Message Mjomba Furniture on WhatsApp for a price.{% endblock %}
+{% block content %}<div class="wrap page"><h1>Our services</h1><p>We do more than sell furniture. Message us on WhatsApp and we will tell you the price before any work starts.</p>
+{% include 'store/_services.html' %}
+<p>Prefer to talk? Call <a href="tel:{{ shop.phone }}">{{ shop.phone }}</a>.</p></div>{% endblock %}

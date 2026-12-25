@@ -13,6 +13,7 @@ urlpatterns = [
     path('cart/', shop.cart, name='cart'),
     path('cart/data/', shop.cart_data, name='cart_data'),
     path('order/<str:reference>/', shop.order_done, name='order_done'),
+    path('services/', shop.page, {'name': 'services'}, name='services'),
     path('about/', shop.page, {'name': 'about'}, name='about'),
     path('contact/', shop.page, {'name': 'contact'}, name='contact'),
     path('terms/', shop.page, {'name': 'terms'}, name='terms'),

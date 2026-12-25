@@ -196,7 +196,7 @@ def robots(request):
 
 
 def sitemap(request):
-    urls = [reverse('home'), reverse('catalogue')]
+    urls = [reverse('home'), reverse('catalogue'), reverse('services')]
     urls += [c.get_absolute_url() for c in Category.objects.all()]
     urls += [p.get_absolute_url() for p in Product.objects.public()[:5000]]
     return render(request, 'store/sitemap.xml',
