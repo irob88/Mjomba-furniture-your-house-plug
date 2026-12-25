@@ -314,7 +314,7 @@ def release_expired_orders():
 @transaction.atomic
 def record_order_payment(order, kind, amount, actor, receipt='', cash=False, agreed=False):
     """Customers pay after delivery, by Till, Send Money or cash, and staff record it.
-    A deposit is only for custom designs, and only when the customer is happy to pay one."""
+    A deposit is only for custom designs, and only once the amount is agreed with the customer."""
     order = Order.objects.select_for_update().get(pk=order.pk)
     if order.status != 'confirmed':
         raise RuleError('Confirm the order before taking any money.')
@@ -325,7 +325,7 @@ def record_order_payment(order, kind, amount, actor, receipt='', cash=False, agr
         if not order.has_custom_item:
             raise RuleError('Deposits are only for made-to-order furniture.')
         if not agreed:
-            raise RuleError('Tick the box to say the customer agreed to a deposit.')
+            raise RuleError('Tick the box to say the deposit amount was agreed with the customer.')
         if not amount or amount < 1 or amount >= balance:
             raise RuleError('The deposit must be less than what is left to pay.')
     elif kind == 'delivery':

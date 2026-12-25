@@ -187,6 +187,10 @@ class CustomerPayments(Base, TestCase):
     def test_deposit_only_for_custom_designs_and_only_if_agreed(self):
         with self.assertRaisesMessage(services.RuleError, 'only for made-to-order'):
             self.take(self.confirmed(), 'deposit', 5000, 'AAAA1111', agreed=True)
+        used = self.confirmed(name='Used', availability_type='made-to-order')
+        Product.objects.filter(name='Used').update(condition='second-hand')
+        with self.assertRaisesMessage(services.RuleError, 'only for made-to-order'):
+            self.take(Order.objects.get(pk=used.pk), 'deposit', 5000, 'AAAA1111', agreed=True)
         custom = self.confirmed(name='Custom', availability_type='made-to-order')
         with self.assertRaisesMessage(services.RuleError, 'agreed'):
             self.take(custom, 'deposit', 5000, 'AAAA1111')
@@ -404,7 +408,8 @@ class ShopPages(Base, TestCase):
     def test_every_public_page_opens(self):
         p = self.product(is_popular=True)
         for url in ['/', '/furniture/', self.category.get_absolute_url(), p.get_absolute_url(), '/cart/',
-                    f'/compare/?ids={p.pk}', '/services/', '/about/', '/contact/', '/second-hand-policy/', '/terms/', '/privacy/', '/accounts/signup/',
+                    f'/compare/?ids={p.pk}', '/services/', '/about/', '/contact/', '/policies/', '/returns-policy/', '/delivery-policy/',
+                    '/custom-furniture-policy/', '/second-hand-policy/', '/terms/', '/privacy/', '/accounts/signup/',
                     '/accounts/seller/', '/accounts/login/', '/accounts/reset/', '/healthz', '/robots.txt',
                     '/sitemap.xml']:
             response = self.client.get(url)
@@ -420,7 +425,8 @@ class ShopPages(Base, TestCase):
         self.assertContains(page, 'Never pay in advance')
         self.assertNotContains(page, 'interested%20in%20Used')
         self.assertContains(self.client.get('/furniture/'), 'Never pay in advance', 1)
-        self.assertNotContains(page, 'paying a deposit')
+        self.assertNotContains(page, 'need a deposit')
+        self.assertContains(self.client.get(self.product('Custom sofa', availability_type='made-to-order').get_absolute_url()), 'may need a deposit')
 
     def used(self, **kw):
         item = self.product('Used bed', **kw)

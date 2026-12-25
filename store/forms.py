@@ -305,7 +305,7 @@ class OrderPaymentForm(forms.Form):
     amount = forms.DecimalField(
         label='Amount (KSh)', required=False, min_value=1, max_digits=10, decimal_places=2,
         help_text='Leave empty to take everything that is left to pay after delivery.')
-    agreed = forms.BooleanField(label='The customer agreed to pay a deposit', required=False)
+    agreed = forms.BooleanField(label='The deposit amount was agreed with the customer', required=False)
     receipt = forms.CharField(
         label='M-Pesa code, if they paid by Till or Send Money', max_length=15, required=False)
     cash = forms.BooleanField(label='They paid in cash', required=False)

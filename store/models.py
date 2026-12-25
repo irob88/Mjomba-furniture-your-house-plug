@@ -536,7 +536,9 @@ class Order(models.Model):
 
     @property
     def has_custom_item(self):
-        return any(i.product.availability_type == 'made-to-order' for i in self.items.all())
+        # Second-hand items never take a deposit, whatever their availability says.
+        return any(i.product.availability_type == 'made-to-order' and i.product.condition != 'second-hand'
+                   for i in self.items.all())
 
     def __str__(self):
         return self.reference
