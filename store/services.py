@@ -117,8 +117,8 @@ def start_listing_payment(product, phone, plan='short'):
         raise RuleError('Enter a valid Kenyan phone number, for example 0712 345 678.')
     if product.listing_payments.filter(status='pending').exists():
         raise RuleError('A payment for this listing is already being checked.')
-    # The price comes from the settings, never from the seller's browser.
-    chosen = next((p for p in ShopSettings.load().plans if p[0] == plan), None)
+    # The fee comes from the item's saved price and the settings, never from the seller's browser.
+    chosen = next((p for p in ShopSettings.load().plans_for(product.price) if p[0] == plan), None)
     if not chosen:
         raise RuleError('Choose how long you want your item to stay up.')
     return ListingPayment.objects.create(

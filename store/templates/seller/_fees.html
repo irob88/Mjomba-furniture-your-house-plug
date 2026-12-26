@@ -1,0 +1,1 @@
+<table class="fees"><caption class="sr">Listing fees</caption><thead><tr><th scope="col">Price of your item</th><th scope="col" class="num">Fee for {{ shop.listing_days }} days</th></tr></thead><tbody>{% for top, fee, words in shop.fee_bands %}<tr><td>{{ words }}</td><td class="num">KSh {{ fee|floatformat:"-2g" }}</td></tr>{% endfor %}</tbody></table>

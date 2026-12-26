@@ -21,7 +21,7 @@ Setting up on a new computer: create a virtual environment, run `pip install -r 
 | Payment | Customers pay after delivery. Custom designs can have a deposit if the customer agrees. Staff record both on the order's page. Customers are never sent M-Pesa prompts. |
 | Record sale | Takes the stock, works out the commission and creates any referral reward. |
 | Outside sellers | Approved once. Every new or edited listing is approved too. |
-| Listing fee | First listing free for 24 hours, then KSh 100 for 5 days or KSh 200 for 10 days. |
+| Listing fee | First listing free for 24 hours, then 5 days for KSh 60 (item up to 1,500), 100 (to 5,000), 130 (to 10,000) or 199 (above). Double the fee gives 10 days. |
 | Commission | 10% below KSh 4,000, 15% from KSh 4,000, based on the price of one item. |
 | Referral reward | Mjomba-owned items only, on a new customer's first completed order. |
 

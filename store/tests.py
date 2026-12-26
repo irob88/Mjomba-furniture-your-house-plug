@@ -314,6 +314,20 @@ class Listings(Base, TestCase):
         self.assertAlmostEqual(second.listing_expires_at, timezone.now() + timedelta(days=5),
                                delta=timedelta(minutes=1))
 
+    def test_fee_depends_on_the_price_of_the_item(self):
+        seller = self.seller()
+        self.client.force_login(seller.user)
+        for price, fee in ((1, 60), (1500, 60), ('1500.50', 100), (1501, 100), (5000, 100), (5001, 130),
+                           (10000, 130), (10001, 199), (90000, 199)):
+            p = self.product(f'item {price}', price=price, ownership='external-online', seller=seller,
+                             status='awaiting-payment', listing_expires_at=None)
+            self.assertContains(self.client.get(f'/seller/{p.pk}/pay/'), f'KSh {fee}<')
+            self.assertEqual(services.start_listing_payment(p, '0711000111').amount, fee, price)
+        for url in ('/terms/', '/seller/new/'):
+            page = self.client.get(url)
+            for fee in (60, 100, 130, 199):
+                self.assertContains(page, f'KSh {fee}<')
+
     def test_seller_chooses_5_or_10_days(self):
         seller = self.seller()
         self.client.force_login(seller.user)
@@ -835,7 +849,7 @@ class Dashboard(Base, TestCase):
         self.assertEqual(Product.objects.public().get().name, 'Chair')
         form = self.client.get('/dashboard/settings/').context['form']
         data = {k: form[k].value() for k in form.fields}
-        self.assertEqual(self.client.post('/dashboard/settings/', {**data, 'listing_fee': 500}).status_code, 200)
+        self.assertEqual(self.client.post('/dashboard/settings/', {**data, 'listing_fee': 5000}).status_code, 200)
         self.client.post('/dashboard/settings/', {**data, 'listing_fee': 150})
         self.assertEqual(ShopSettings.load().listing_fee, 150)
 

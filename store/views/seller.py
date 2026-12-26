@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from .. import mpesa, services
 from ..forms import SellerProductForm
-from ..models import ListingPayment
+from ..models import ListingPayment, ShopSettings
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +81,7 @@ def product_edit(request, seller, pk=None):
         form.save()
         messages.success(request, 'Sent for approval. It goes live once we have checked it.')
         return redirect('seller_home')
-    return render(request, 'seller/product_form.html', {'form': form, 'product': product})
+    return render(request, 'seller/product_form.html', {'form': form, 'product': product, 'seller': seller})
 
 
 @listing_seller_required
@@ -140,6 +140,7 @@ def pay(request, seller, pk):
             messages.error(request, str(error))
         return redirect('seller_pay', pk)
     return render(request, 'seller/pay.html', {
+        'plans': ShopSettings.load().plans_for(product.price),
         'product': product, 'pending': pending, 'last': product.listing_payments.first(), 'automatic': mpesa.enabled(), 'seller': seller})
 
 
