@@ -1,6 +1,7 @@
 import json
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -9,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from .. import services, throttle
+from .. import seo, services, throttle
 from ..forms import CheckoutForm, ReportForm
 from ..models import Category, Order, Product
 
@@ -28,6 +29,8 @@ def home(request):
         'hero': (popular or latest or [None])[0],
         'popular_products': popular,
         'new_arrivals': latest,
+        'has_second_hand': public.filter(condition='second-hand').exists(),
+        'structured_data': seo.shop_data(),
     })
 
 
@@ -65,11 +68,12 @@ def catalogue(request, slug=None):
     params.pop('page', None)
     return render(request, 'store/catalogue.html', {
         'category': category, 'page': page,
-        'subcategories': (category.parent or category).children.all() if category else [], 'q': q, 'sort': sort,
+        'subcategories': (category.parent or category).children.with_items() if category else [], 'q': q, 'sort': sort,
         'sorts': [(k, v[0]) for k, v in SORTS.items()],
         'conditions': Product.CONDITION_CHOICES, 'ownerships': Product.OWNERSHIP_CHOICES,
         'filtered': any((low is not None, high is not None, condition, ownership)),
         'query': params.urlencode(),
+        'hide_from_search': bool(q) or not page.paginator.count,
     })
 
 
@@ -87,6 +91,7 @@ def product_detail(request, slug):
         share += f'?ref={services.profile_for(request.user).referral_code}'
     return render(request, 'store/product_detail.html', {
         'product': product, 'live': live, 'share_url': share,
+        'structured_data': seo.product_data(product, live),
         'enquiry_url': _enquiry_url(request, product),
         'related': Product.objects.public().filter(category=product.category).exclude(pk=product.pk)[:4],
     })
@@ -228,17 +233,17 @@ def health(request):
 def robots(request):
     return HttpResponse(
         'User-agent: *\nDisallow: /dashboard/\nDisallow: /admin/\nDisallow: /accounts/\n'
-        f'Disallow: /seller/\nDisallow: /cart/\nSitemap: {request.build_absolute_uri(reverse("sitemap"))}\n',
+        f'Disallow: /seller/\nDisallow: /cart/\nSitemap: {settings.SITE_URL}{reverse("sitemap")}\n',
         content_type='text/plain')
 
 
 def sitemap(request):
-    urls = [reverse('home'), reverse('catalogue'), reverse('services'), reverse('policies'),
-            reverse('second_hand'), reverse('returns'), reverse('delivery'), reverse('custom')]
-    urls += [c.get_absolute_url() for c in Category.objects.all()]
+    urls = [reverse('home'), reverse('catalogue'), reverse('services'), reverse('about'), reverse('contact'),
+            reverse('policies'), reverse('second_hand'), reverse('returns'), reverse('delivery'), reverse('custom')]
+    urls += [c.get_absolute_url() for c in Category.objects.with_items()]
     urls += [p.get_absolute_url() for p in Product.objects.public()[:5000]]
     return render(request, 'store/sitemap.xml',
-                  {'urls': [request.build_absolute_uri(u) for u in urls]}, content_type='application/xml')
+                  {'urls': [settings.SITE_URL + u for u in urls]}, content_type='application/xml')
 
 
 def not_found(request, exception=None):

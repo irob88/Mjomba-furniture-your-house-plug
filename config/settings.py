@@ -47,6 +47,9 @@ if not DEBUG:
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
 
+# The one address search engines should use, even when a page is opened on Render's own address.
+SITE_URL = os.getenv("SITE_URL", "https://mjomba-furniture-your-house-plug.co.ke").rstrip("/")
+
 # Applications
 INSTALLED_APPS = [
     'django.contrib.admin',

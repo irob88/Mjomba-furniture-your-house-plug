@@ -1,5 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{% if category %}{{ category.name }}{% elif q %}Search: {{ q }}{% else %}All furniture{% endif %} | Mjomba Furniture{% endblock %}
+{% block canonical %}{{ request.path }}{% if page.number > 1 %}?page={{ page.number }}{% endif %}{% endblock %}
+{% block head %}{% if hide_from_search %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 {% block content %}<div class="wrap page">
 <h1>{% if category %}{% if category.parent %}<a href="{{ category.parent.get_absolute_url }}" class="muted">{{ category.parent.name }}</a> / {% endif %}{{ category.name }}{% elif q %}Results for “{{ q }}”{% else %}All furniture{% endif %}</h1>
 {% if category.description %}<p class="muted">{{ category.description }}</p>{% endif %}

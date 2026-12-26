@@ -108,6 +108,15 @@ class ShopSettings(models.Model):
         return cls.objects.get_or_create(pk=1)[0]
 
 
+class CategoryQuerySet(models.QuerySet):
+
+    def with_items(self):
+        """Categories a shopper would find something in, counting the types inside them."""
+        filled = Product.objects.public().order_by().values('category')
+        return self.filter(Q(pk__in=filled) | Q(pk__in=Category.objects.filter(
+            pk__in=filled, parent__isnull=False).order_by().values('parent')))
+
+
 class Category(models.Model):
     name = models.CharField(max_length=100)
     slug = models.SlugField(unique=True, blank=True)
@@ -117,6 +126,8 @@ class Category(models.Model):
         help_text='Leave empty for a main category. Choose one (e.g. Beds) to make this a type within it.')
     description = models.TextField(blank=True)
     position = models.PositiveIntegerField(default=0, help_text='Lower numbers come first')
+
+    objects = CategoryQuerySet.as_manager()
 
     class Meta:
         ordering = ['position', 'name']

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% block title %}Mjomba Furniture{% endblock %}</title>
 <meta name="description" content="{% block description %}New and second-hand furniture in Nairobi. Your home, your style, our furniture.{% endblock %}">
+<link rel="canonical" href="{{ site_url }}{% block canonical %}{{ request.path }}{% endblock %}">
 <meta name="theme-color" content="#512477">
 <link rel="icon" href="{% static 'store/images/icon.png' %}">
 <link rel="apple-touch-icon" href="{% static 'store/images/icon.png' %}">

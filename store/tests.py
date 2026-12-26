@@ -925,6 +925,7 @@ class SubCategories(Base, TestCase):
         self.assertNotIn('Tufted one', page)
 
     def test_menu_lists_main_categories_only(self):
+        self.product('Panel one', category=self.panel)
         page = self.client.get('/').content.decode()
         self.assertIn('>Beds<', page)
         self.assertNotIn('>Panel beds<', page)
@@ -942,3 +943,56 @@ class SubCategories(Base, TestCase):
         form = CategoryForm({'name': 'Beds', 'parent': Category.objects.create(name='Tables').pk,
                              'position': 0}, instance=self.beds)
         self.assertFalse(form.is_valid())
+
+
+@override_settings(SITE_URL='https://shop.example')
+@FAST
+class Google(Base, TestCase):
+    """What search engines are told."""
+
+    def data(self, url):
+        page = self.client.get(url).content.decode()
+        return json.loads(page.split('application/ld+json">')[1].split('</script>')[0])
+
+    def test_empty_categories_are_hidden_until_they_have_items(self):
+        beds = Category.objects.create(name='Beds')
+        panel = Category.objects.create(name='Panel beds', parent=beds)
+        Category.objects.create(name='Halves', parent=beds)
+        self.product('Hidden', status='inactive')
+        self.product('Panel one', category=panel)
+        home, sitemap = self.client.get('/').content.decode(), self.client.get('/sitemap.xml').content.decode()
+        self.assertIn('>Beds<', home)
+        self.assertNotIn('>Sofas<', home)
+        self.assertIn('https://shop.example/category/panel-beds/', sitemap)
+        self.assertNotIn('/category/sofas/', sitemap)
+        self.assertNotContains(self.client.get('/category/beds/'), '>Halves<')
+        self.assertNotContains(self.client.get('/category/beds/'), 'noindex')
+        self.assertContains(self.client.get('/category/sofas/'), 'noindex')
+
+    def test_second_hand_button_needs_a_second_hand_item(self):
+        item = self.product()
+        self.assertNotContains(self.client.get('/'), 'Second-hand only')
+        Product.objects.filter(pk=item.pk).update(condition='second-hand')
+        self.assertContains(self.client.get('/'), 'Second-hand only')
+
+    def test_pages_name_the_main_address(self):
+        url = self.product().get_absolute_url()
+        for path, main in [(url + '?ref=ABCDEFGH', url), ('/furniture/?sort=low', '/furniture/'), ('/', '/')]:
+            self.assertContains(self.client.get(path), f'<link rel="canonical" href="https://shop.example{main}">')
+        self.assertContains(self.client.get('/robots.txt'), 'Sitemap: https://shop.example/sitemap.xml')
+
+    def test_product_facts_are_right_and_safe(self):
+        item = self.product('Bed </script><b>', price=4500)
+        data = self.data(item.get_absolute_url())
+        self.assertEqual((data['name'], data['offers']['price'], data['offers']['priceCurrency']),
+                         ('Bed </script><b>', '4500.00', 'KES'))
+        self.assertTrue(data['image'][0].startswith('https://shop.example/'))
+        self.assertTrue(data['offers']['availability'].endswith('/InStock'))
+        self.assertTrue(data['offers']['itemCondition'].endswith('/NewCondition'))
+        Product.objects.filter(pk=item.pk).update(status='sold', condition='second-hand')
+        offer = self.data(item.get_absolute_url())['offers']
+        self.assertTrue(offer['availability'].endswith('/SoldOut'))
+        self.assertTrue(offer['itemCondition'].endswith('/UsedCondition'))
+
+    def test_home_describes_the_shop(self):
+        self.assertEqual(self.data('/')['@type'], 'FurnitureStore')

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{{ product.name }} | Mjomba Furniture{% endblock %}
 {% block description %}{{ product.description|truncatechars:150 }}{% endblock %}
-{% block head %}<meta property="og:title" content="{{ product.name }} - KSh {{ product.price|floatformat:"-2g" }}"><meta property="og:type" content="product"><meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ product.get_absolute_url }}"><meta property="og:image" content="{% if product.card_image.url|slice:":4" != 'http' %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{{ product.card_image.url }}">{% endblock %}
+{% block head %}<meta property="og:title" content="{{ product.name }} - KSh {{ product.price|floatformat:"-2g" }}"><meta property="og:type" content="product"><meta property="og:url" content="{{ site_url }}{{ product.get_absolute_url }}"><meta property="og:image" content="{% if product.card_image.url|slice:":4" != 'http' %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{{ product.card_image.url }}">{{ structured_data }}{% endblock %}
 {% block content %}<div class="wrap page">
 <p class="small"><a href="{% url 'catalogue' %}">Furniture</a> / {% if product.category.parent %}<a href="{{ product.category.parent.get_absolute_url }}">{{ product.category.parent.name }}</a> / {% endif %}<a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></p>
 {% if not live %}<div class="note warn">{% if product.status == 'sold' %}This item has been sold. See similar furniture below, or ask us to find another.{% else %}Only you can see this page. Status: {{ product.status_label }}.{% endif %}</div>{% endif %}
