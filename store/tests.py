@@ -417,6 +417,20 @@ class ShopPages(Base, TestCase):
             self.assertIn("default-src 'self'", response['Content-Security-Policy'])
         self.assertEqual(self.client.get('/nope/').status_code, 404)
 
+    def test_visits_are_counted_on_public_pages_only(self):
+        item = self.product()
+        with self.settings(GA_ID='G-TEST'):
+            for url in ('/', '/furniture/', item.get_absolute_url(), '/privacy/'):
+                self.assertContains(self.client.get(url), 'data-id="G-TEST"')
+            for url in ('/cart/', '/accounts/login/', '/accounts/reset/', '/accounts/seller/', '/nope/'):
+                self.assertNotIn('G-TEST', self.client.get(url).content.decode(), url)
+            self.client.force_login(self.admin)
+            for url in ('/', '/dashboard/'):
+                self.assertNotContains(self.client.get(url), 'G-TEST')
+        self.client.logout()
+        with self.settings(GA_ID=''):
+            self.assertNotContains(self.client.get('/'), 'visits.js')
+
     def test_second_hand_items_warn_against_paying_early(self):
         new, used = self.product('New sofa'), self.product('Used sofa', availability_type='made-to-order')
         type(used).objects.filter(pk=used.pk).update(condition='second-hand')

@@ -172,3 +172,8 @@ progress { width: 100%; min-width: 80px; height: 14px; appearance: none; border:
 
 .foot { background: var(--ink); color: #e9e5ec; padding-block: 2.5rem; } .foot a { color: #fff; } .foot .wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; } .foot ul { list-style: none; padding: 0; margin: 0; } .foot li a { display: inline-block; padding: .35rem 0; } .foot h2 { font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Asks before counting a visit */
+.visits { position: fixed; right: 1rem; bottom: 1rem; z-index: 25; max-width: 400px; background: #fff; border: 1.5px solid var(--purple); border-radius: var(--radius); padding: .85rem 1rem; box-shadow: 0 6px 24px rgb(0 0 0 / .2); font-size: .9rem; }
+.visits[hidden] { display: none; } .visits p { margin: 0 0 .6rem; } .visits .row { display: flex; gap: .6rem; } .visits .btn { flex: 1; }
+@media (max-width: 800px) { .visits { left: .6rem; right: .6rem; bottom: calc(66px + env(safe-area-inset-bottom)); max-width: none; padding: .6rem .75rem; font-size: .85rem; } .visits p { margin-bottom: .45rem; } }

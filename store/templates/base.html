@@ -12,7 +12,8 @@
 <link rel="apple-touch-icon" href="{% static 'store/images/icon.png' %}">
 <link rel="stylesheet" href="{% static 'store/style.css' %}">
 <script src="{% static 'store/js/cart.js' %}" defer></script>
-{% block head %}{% endblock %}
+{% if ga_id %}<script src="{% static 'store/js/visits.js' %}" defer></script>
+{% endif %}{% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}shop{% endblock %}">
 {% block body %}
@@ -40,7 +41,8 @@
   <div><h2>Useful links</h2><ul><li><a href="{% url 'services' %}">Repairs and TV mounting</a></li><li><a href="{% url 'about' %}">About us</a></li><li><a href="{% url 'seller_signup' %}">Sell your furniture</a></li>{% if user.is_staff %}<li><a href="{% url 'dashboard' %}">Dashboard</a></li>{% endif %}<li><a href="{% url 'policies' %}">Customer policies</a></li><li><a href="{% url 'returns' %}">Refunds and returns</a></li><li><a href="{% url 'delivery' %}">Delivery and cancelling</a></li><li><a href="{% url 'custom' %}">Custom furniture policy</a></li><li><a href="{% url 'second_hand' %}">Second-hand policy</a></li><li><a href="{% url 'terms' %}">Terms and conditions</a></li><li><a href="{% url 'privacy' %}">Privacy policy</a></li></ul></div>
 </div></footer>
 {% if at == 'home' or at == 'catalogue' or at == 'category' or at == 'product_detail' %}<div class="bar-compare" id="compare-bar" data-url="{% url 'compare' %}" hidden><span></span><a href="#">Compare</a><button type="button" data-compare-clear>Clear</button></div>{% endif %}
-<nav class="tabs" aria-label="Quick links">
+{% if ga_id %}<section class="visits" id="visits-box" data-id="{{ ga_id }}" aria-label="Cookie choice" hidden><p><strong>Can we count your visit?</strong> This uses Google cookies. <a href="{% url 'privacy' %}">Privacy policy</a></p><div class="row"><button class="btn small plain" type="button" data-visits="no">No thanks</button><button class="btn small plain" type="button" data-visits="yes">OK</button></div></section>
+{% endif %}<nav class="tabs" aria-label="Quick links">
   <a href="{% url 'home' %}" {% if at == 'home' %}aria-current="page"{% endif %}>{% include 'store/_icon.html' with i='home' %}Home</a>
   <a href="{% url 'catalogue' %}" {% if at == 'catalogue' or at == 'category' %}aria-current="page"{% endif %}>{% include 'store/_icon.html' with i='sofa' %}Furniture</a>
   <a href="{% url 'services' %}" {% if at == 'services' %}aria-current="page"{% endif %}>{% include 'store/_icon.html' with i='repair' %}Services</a>

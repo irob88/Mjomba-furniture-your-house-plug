@@ -1,7 +1,13 @@
 import re
 
+from django.conf import settings
+
 CSP = ("default-src 'self'; img-src 'self' data: blob: https://res.cloudinary.com; "
        "media-src 'self' blob: https://res.cloudinary.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://wa.me")
+if settings.GA_ID:
+    GOOGLE = 'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com'
+    CSP = CSP.replace('https://res.cloudinary.com;', f'https://res.cloudinary.com {GOOGLE};', 1)
+    CSP += f"; script-src 'self' https://*.googletagmanager.com; connect-src 'self' {GOOGLE}"
 
 
 class SiteMiddleware:
