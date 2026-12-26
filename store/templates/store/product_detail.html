@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}{{ product.name }} | Mjomba Furniture{% endblock %}
+{% block title %}{{ product.name }} | Mjomba Your House Plug{% endblock %}
 {% block description %}{{ product.description|truncatechars:150 }}{% endblock %}
 {% block head %}<meta property="og:title" content="{{ product.name }} - KSh {{ product.price|floatformat:"-2g" }}"><meta property="og:type" content="product"><meta property="og:url" content="{{ site_url }}{{ product.get_absolute_url }}"><meta property="og:image" content="{% if product.card_image.url|slice:":4" != 'http' %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{{ product.card_image.url }}">{{ structured_data }}{% endblock %}
 {% block content %}<div class="wrap page">

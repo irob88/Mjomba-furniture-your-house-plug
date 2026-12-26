@@ -25,7 +25,7 @@ def _script(data):
 def shop_data():
     shop = ShopSettings.load()
     data = {
-        '@type': 'FurnitureStore', 'name': 'Mjomba Furniture', 'url': settings.SITE_URL + '/',
+        '@type': 'FurnitureStore', 'name': 'Mjomba Your House Plug', 'url': settings.SITE_URL + '/',
         'image': absolute(static('store/images/logo.webp')), 'telephone': '+' + shop.whatsapp_number,
         'address': {'@type': 'PostalAddress', 'addressLocality': 'Nairobi', 'addressCountry': 'KE'},
         'areaServed': 'Nairobi', 'currenciesAccepted': 'KES',

@@ -6,7 +6,7 @@ from django.urls import include, path
 
 # One login page for everyone, so failed-login limits also protect the admin.
 admin.site.login = login_required(admin.site.login)
-admin.site.site_header = admin.site.site_title = 'Mjomba Furniture records'
+admin.site.site_header = admin.site.site_title = 'Mjomba Your House Plug records'
 
 urlpatterns = [
     path('admin/', admin.site.urls),

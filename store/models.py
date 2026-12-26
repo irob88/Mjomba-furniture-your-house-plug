@@ -338,6 +338,8 @@ class Product(models.Model):
             raise ValidationError({'seller': 'Mjomba-owned furniture cannot have an external seller.'})
         if self.ownership in ('external-online', 'consignment') and not self.seller_id:
             raise ValidationError({'seller': 'Choose the external seller who owns this furniture.'})
+        if self.is_external and self.condition != 'second-hand':
+            raise ValidationError({'condition': 'Outside sellers can only sell second-hand items here.'})
 
     def save(self, *args, **kwargs):
         if not self.slug:

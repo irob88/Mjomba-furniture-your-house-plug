@@ -215,13 +215,18 @@ class ProductForm(forms.ModelForm):
 
 
 class SellerProductForm(ProductForm):
+    """Outside sellers sell second-hand items they already have, so neither is a question."""
+
     class Meta(ProductForm.Meta):
-        fields = ProductForm.Meta.fields + ('ownership',)
+        fields = tuple(f for f in ProductForm.Meta.fields
+                       if f not in ('condition', 'availability_type')) + ('ownership',)
         labels = {**ProductForm.Meta.labels, 'ownership': 'How do you want to sell it?'}
 
     def __init__(self, *args, seller, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.seller = seller
+        self.instance.condition = 'second-hand'
+        self.instance.availability_type = 'ready-stock'
         self.fields['ownership'].choices = [
             ('external-online', 'Online - it stays with me until it sells'),
             ('consignment', 'Consignment - I bring it to Mjomba')]

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% load static %}{% block body_class %}{% endblock %}
 {% block title %}{% block dtitle %}Dashboard{% endblock %} | Mjomba{% endblock %}
-{% block body %}<a class="skip" href="#main">Skip to content</a><div class="dash"><div class="dash-nav"><a class="brand" href="{% url 'home' %}"><span>Mjomba<b><span>Furniture</span></b></span></a>
+{% block body %}<a class="skip" href="#main">Skip to content</a><div class="dash"><div class="dash-nav"><a class="brand" href="{% url 'home' %}"><span>Mjomba<b><span>Your House Plug</span></b></span></a>
 {% with at=request.resolver_match.url_name %}<nav aria-label="Dashboard">
 <a href="{% url 'dashboard' %}" {% if at == 'dashboard' %}aria-current="page"{% endif %}>Overview</a>
 {% if perms.store.view_order %}<a href="{% url 'dash_orders' %}" {% if 'dash_order' in at %}aria-current="page"{% endif %}>Orders</a>{% endif %}

@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Send your order | Mjomba Furniture{% endblock %}
+{% extends 'base.html' %}{% block title %}Send your order | Mjomba Your House Plug{% endblock %}
 {% block content %}<div class="wrap page narrow" {% if order.status == 'new' %}data-clear-cart{% endif %}>{% if order.status == 'new' %}<h1>One last step</h1>
 <p>Your order number is <strong>{{ order.reference }}</strong>. Press the button, then press send in WhatsApp so we can confirm it with you.</p>
 <p><a class="btn whatsapp wide" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Send on WhatsApp</a></p>{% else %}<h1>Order {{ order.reference }}</h1><p><span class="pill {{ order.status }}">{{ order.get_status_display }}</span></p><p><a class="btn whatsapp" href="https://wa.me/{{ shop.whatsapp_number }}?text=Hello%2C%20about%20order%20{{ order.reference }}" target="_blank" rel="noopener">Ask about this order</a></p>{% endif %}

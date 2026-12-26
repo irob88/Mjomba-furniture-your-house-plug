@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}{% if category %}{{ category.name }}{% elif q %}Search: {{ q }}{% else %}All furniture{% endif %} | Mjomba Furniture{% endblock %}
+{% block title %}{% if category %}{{ category.name }}{% elif q %}Search: {{ q }}{% else %}All furniture{% endif %} | Mjomba Your House Plug{% endblock %}
 {% block canonical %}{{ request.path }}{% if page.number > 1 %}?page={{ page.number }}{% endif %}{% endblock %}
 {% block head %}{% if hide_from_search %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 {% block content %}<div class="wrap page">

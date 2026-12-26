@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Your shop | Mjomba Furniture{% endblock %}
+{% extends 'base.html' %}{% block title %}Your shop | Mjomba Your House Plug{% endblock %}
 {% block content %}<div class="wrap page"><div class="row between"><h1>{{ seller.business_name }}</h1>{% if seller.can_list %}<a class="btn" href="{% url 'seller_product_new' %}">Post an item</a>{% endif %}</div>
 {% if seller.status == 'pending' %}<div class="note warn"><p>We are reviewing your account. You can add your furniture, photos and video now. It goes live once we approve both.</p></div>{% elif not seller.is_approved %}<div class="note bad"><p>Your seller account is {{ seller.get_status_display|lower }}.{% if seller.status_note %} {{ seller.status_note }}{% endif %} <a href="{% url 'contact' %}">Contact us</a> about this.</p></div>{% endif %}
 <div class="stats"><div><strong>KSh {{ owed_to_you|floatformat:"-2g" }}</strong>Mjomba owes you</div><div><strong>KSh {{ you_owe|floatformat:"-2g" }}</strong>Commission you owe</div><div><strong>{{ products|length }}</strong>Listings</div></div>

@@ -118,7 +118,7 @@ def product_detail(request, slug):
 
 def _enquiry_url(request, product):
     return services.whatsapp_link(
-        f'Hello Mjomba Furniture! I am interested in {product.name} (KSh {product.price:,.0f}). '
+        f'Hello Mjomba Your House Plug! I am interested in {product.name} (KSh {product.price:,.0f}). '
         f'{request.build_absolute_uri(product.get_absolute_url())}')
 
 

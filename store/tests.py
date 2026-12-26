@@ -592,6 +592,22 @@ class SellerArea(Base, TestCase):
         p.refresh_from_db()
         self.assertEqual((p.status, p.price), ('pending', 9))
 
+    def test_sellers_can_only_sell_second_hand(self):
+        seller = self.seller()
+        self.client.force_login(seller.user)
+        self.assertNotContains(self.client.get('/seller/new/'), 'name="condition"')
+        self.client.post('/seller/new/', self.form(condition='new', availability_type='made-to-order'))
+        p = Product.objects.get()
+        self.assertEqual((p.condition, p.availability_type), ('second-hand', 'ready-stock'))
+        # Staff cannot mark an outside seller's item as new either.
+        self.client.force_login(self.admin)
+        data = self.form(condition='new', seller=seller.pk, status='available', main_photo='')
+        page = self.client.post(f'/dashboard/products/{p.pk}/', data)
+        self.assertIn('condition', page.context['form'].errors)
+        # Taking the item over as the shop's own puts it live with no approval or fee.
+        self.client.post(f'/dashboard/products/{p.pk}/', {**data, 'ownership': 'business-owned', 'seller': ''})
+        self.assertIn(p, Product.objects.public())
+
     def test_new_seller_posts_but_nothing_shows_before_approval(self):
         seller = self.seller(status='pending')
         self.client.force_login(seller.user)

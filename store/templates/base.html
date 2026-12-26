@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{% block title %}Mjomba Furniture{% endblock %}</title>
+<title>{% block title %}Mjomba Your House Plug{% endblock %}</title>
 <meta name="description" content="{% block description %}New and second-hand furniture in Nairobi. Your home, your style, our furniture.{% endblock %}">
 <link rel="canonical" href="{{ site_url }}{% block canonical %}{{ request.path }}{% endblock %}">
 <meta name="google-site-verification" content="kMAJOQbu8RNLjhBd78N0TfUew7rnh4EBlGOuf9oTNSY">
@@ -19,7 +19,7 @@
 {% with at=request.resolver_match.url_name %}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="{% url 'home' %}"><img src="{% static 'store/images/logo.webp' %}" alt="" width="360" height="252"><span>Mjomba<b><span>Furniture</span></b></span></a>
+  <a class="brand" href="{% url 'home' %}"><img src="{% static 'store/images/logo.webp' %}" alt="" width="360" height="252"><span>Mjomba<b><span>Your House Plug</span></b></span></a>
   <form class="search" action="{% url 'catalogue' %}" role="search"><label class="sr" for="q">Search furniture</label><input id="q" type="search" name="q" value="{{ q|default:'' }}" placeholder="Search sofas, beds, tables"><button aria-label="Search">{% include 'store/_icon.html' with i='search' %}</button></form>
   <nav class="topnav" aria-label="Main">
     <a href="{% url 'catalogue' %}">Furniture</a>
@@ -35,7 +35,7 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="foot"><div class="wrap">
-  <div><h2>Mjomba Furniture</h2><p>Your home, your style, our furniture.</p></div>
+  <div><h2>Mjomba Your House Plug</h2><p>Your home, your style, our furniture.</p></div>
   <div><h2>Talk to us</h2><ul><li><a href="tel:{{ shop.phone }}">{{ shop.phone }}</a></li><li><a href="https://wa.me/{{ shop.whatsapp_number }}">WhatsApp</a></li><li><a href="{% url 'contact' %}">Contact us</a></li></ul></div>
   <div><h2>Useful links</h2><ul><li><a href="{% url 'services' %}">Repairs and TV mounting</a></li><li><a href="{% url 'about' %}">About us</a></li><li><a href="{% url 'seller_signup' %}">Sell your furniture</a></li>{% if user.is_staff %}<li><a href="{% url 'dashboard' %}">Dashboard</a></li>{% endif %}<li><a href="{% url 'policies' %}">Customer policies</a></li><li><a href="{% url 'returns' %}">Refunds and returns</a></li><li><a href="{% url 'delivery' %}">Delivery and cancelling</a></li><li><a href="{% url 'custom' %}">Custom furniture policy</a></li><li><a href="{% url 'second_hand' %}">Second-hand policy</a></li><li><a href="{% url 'terms' %}">Terms and conditions</a></li><li><a href="{% url 'privacy' %}">Privacy policy</a></li></ul></div>
 </div></footer>

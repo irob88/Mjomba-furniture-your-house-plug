@@ -8,7 +8,7 @@
   var MAX_SIDE = 2000;            // the server keeps 1600px, so this is plenty
   var PURPLE = '#512477';
   var COLOURS = ['#ffffff', '#171717', PURPLE, '#f5c400', '#c62828', '#1c6b43'];
-  var BADGES = ['SALE', 'NEW', 'Made to order', 'Free delivery', 'Mjomba Furniture'];
+  var BADGES = ['SALE', 'NEW', 'Made to order', 'Free delivery', 'Mjomba Your House Plug'];
   var EMOJI = ['⭐', '🔥', '✅', '❤️', '🛋️', '👍', '🎉', '💯'];
   var ASPECTS = [['Free', 0], ['Square', 1], ['4:3', 4 / 3], ['3:4', 3 / 4]];
   // The shop logo sticker. The page passes its address (data-logo) because the live site renames static files.

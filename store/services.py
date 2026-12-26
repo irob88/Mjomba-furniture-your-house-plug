@@ -222,7 +222,7 @@ def whatsapp_link(text):
 
 
 def order_message(order):
-    lines = [f'Hello Mjomba Furniture! I would like to order ({order.reference}):', '']
+    lines = [f'Hello Mjomba Your House Plug! I would like to order ({order.reference}):', '']
     for item in order.items.all():
         lines += [item.product_name, f'Quantity: {item.quantity}', f'Price: KSh {item.unit_price:,.0f}',
                   f'Subtotal: KSh {item.subtotal:,.0f}', '']
