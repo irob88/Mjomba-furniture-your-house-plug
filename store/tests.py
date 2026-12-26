@@ -1004,18 +1004,20 @@ class FrontWindow(Base, TestCase):
     def shown(self, day):
         moment = timezone.make_aware(datetime(2027, 1, 1, 12)) + timedelta(days=day)
         with mock.patch('django.utils.timezone.now', return_value=moment):
-            hero = self.client.get('/').context['hero']
-        return hero and hero.name
+            return [p.name for p in self.client.get('/').context['hero']]
 
-    def test_item_changes_every_two_days_and_everything_gets_a_turn(self):
-        self.assertIsNone(self.shown(0))
+    def test_one_kind_a_day_and_everything_gets_a_turn(self):
+        self.assertEqual(self.shown(0), [])
         beds = Category.objects.create(name='Beds')
         panel = Category.objects.create(name='Panel beds', parent=beds)
-        for name, category in [('Sofa A', self.category), ('Sofa B', self.category), ('Bed A', beds), ('Bed B', panel)]:
-            self.product(name, category=category)
-        self.product('Hidden', status='inactive')
-        start = datetime(2027, 1, 1).toordinal() % 2          # begin on the first day of a turn
-        turns = [self.shown(start + 2 * i) for i in range(4)]
-        self.assertEqual([self.shown(start + 2 * i + 1) for i in range(4)], turns)
-        self.assertEqual(set(turns), {'Sofa A', 'Sofa B', 'Bed A', 'Bed B'})
-        self.assertNotEqual(turns[0][:3], turns[1][:3])       # another kind of furniture next
+        for number in range(8):
+            self.product(f'Sofa {number}')
+        self.product('Bed A', category=beds)
+        self.product('Bed B', category=panel)
+        self.product('Sofa hidden', status='inactive')
+        days = [self.shown(day) for day in range(4)]
+        self.assertEqual(sorted(len(d) for d in days), [2, 2, 6, 6])
+        self.assertTrue(all(len({name[:3] for name in d}) == 1 for d in days))
+        self.assertNotEqual(days[0][0][:3], days[1][0][:3])
+        self.assertEqual({name for d in days for name in d}, {'Bed A', 'Bed B', *(f'Sofa {n}' for n in range(8))})
+        self.assertContains(self.client.get('/'), 'class="on"', 1)

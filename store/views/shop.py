@@ -22,20 +22,22 @@ SORTS = {
 }
 
 
-HERO_DAYS = 2
+HERO_ITEMS = 6
 
 
-def hero_product(products):
-    """The item in the front page window. It changes every two days, a different kind of furniture each time."""
+def hero_products(products):
+    """The front page advert: one kind of furniture a day, and different items when that kind comes round again."""
     kinds = {}
     for pk, category, parent in products.order_by('pk').values_list('pk', 'category_id', 'category__parent_id'):
         kinds.setdefault(parent or category, []).append(pk)
     if not kinds:
-        return None
-    turn = timezone.localdate().toordinal() // HERO_DAYS
-    round_number, kind = divmod(turn, len(kinds))
+        return []
+    round_number, kind = divmod(timezone.localdate().toordinal(), len(kinds))
     items = kinds[sorted(kinds)[kind]]
-    return products.filter(pk=items[round_number % len(items)]).first()
+    start = round_number * HERO_ITEMS % len(items)
+    chosen = (items[start:] + items[:start])[:HERO_ITEMS]
+    found = products.in_bulk(chosen)
+    return [found[pk] for pk in chosen if pk in found]
 
 
 def home(request):
@@ -43,7 +45,7 @@ def home(request):
     popular = list(public.filter(is_popular=True)[:8])
     latest = list(public[:8])
     return render(request, 'store/home.html', {
-        'hero': hero_product(public),
+        'hero': hero_products(public),
         'popular_products': popular,
         'new_arrivals': latest,
         'has_second_hand': public.filter(condition='second-hand').exists(),
