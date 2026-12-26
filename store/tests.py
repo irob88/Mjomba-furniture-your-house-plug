@@ -3,7 +3,7 @@ import json
 import shutil
 import tempfile
 import threading
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -996,3 +996,26 @@ class Google(Base, TestCase):
 
     def test_home_describes_the_shop(self):
         self.assertEqual(self.data('/')['@type'], 'FurnitureStore')
+
+
+@FAST
+class FrontWindow(Base, TestCase):
+
+    def shown(self, day):
+        moment = timezone.make_aware(datetime(2027, 1, 1, 12)) + timedelta(days=day)
+        with mock.patch('django.utils.timezone.now', return_value=moment):
+            hero = self.client.get('/').context['hero']
+        return hero and hero.name
+
+    def test_item_changes_every_two_days_and_everything_gets_a_turn(self):
+        self.assertIsNone(self.shown(0))
+        beds = Category.objects.create(name='Beds')
+        panel = Category.objects.create(name='Panel beds', parent=beds)
+        for name, category in [('Sofa A', self.category), ('Sofa B', self.category), ('Bed A', beds), ('Bed B', panel)]:
+            self.product(name, category=category)
+        self.product('Hidden', status='inactive')
+        start = datetime(2027, 1, 1).toordinal() % 2          # begin on the first day of a turn
+        turns = [self.shown(start + 2 * i) for i in range(4)]
+        self.assertEqual([self.shown(start + 2 * i + 1) for i in range(4)], turns)
+        self.assertEqual(set(turns), {'Sofa A', 'Sofa B', 'Bed A', 'Bed B'})
+        self.assertNotEqual(turns[0][:3], turns[1][:3])       # another kind of furniture next

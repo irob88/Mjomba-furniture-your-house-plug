@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from .. import seo, services, throttle
@@ -21,12 +22,28 @@ SORTS = {
 }
 
 
+HERO_DAYS = 2
+
+
+def hero_product(products):
+    """The item in the front page window. It changes every two days, a different kind of furniture each time."""
+    kinds = {}
+    for pk, category, parent in products.order_by('pk').values_list('pk', 'category_id', 'category__parent_id'):
+        kinds.setdefault(parent or category, []).append(pk)
+    if not kinds:
+        return None
+    turn = timezone.localdate().toordinal() // HERO_DAYS
+    round_number, kind = divmod(turn, len(kinds))
+    items = kinds[sorted(kinds)[kind]]
+    return products.filter(pk=items[round_number % len(items)]).first()
+
+
 def home(request):
     public = Product.objects.public().select_related('category')
     popular = list(public.filter(is_popular=True)[:8])
     latest = list(public[:8])
     return render(request, 'store/home.html', {
-        'hero': (popular or latest or [None])[0],
+        'hero': hero_product(public),
         'popular_products': popular,
         'new_arrivals': latest,
         'has_second_hand': public.filter(condition='second-hand').exists(),
