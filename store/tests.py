@@ -434,6 +434,16 @@ class ShopPages(Base, TestCase):
         item.save()
         return item
 
+    def test_policy_pages_show_the_shop_email_only_once_it_is_set(self):
+        pages = ['/policies/', '/second-hand-policy/']
+        for url in pages:
+            self.assertNotContains(self.client.get(url), 'mailto:')
+        shop = ShopSettings.load()
+        shop.email = 'shop@example.com'
+        shop.save()
+        for url in pages:
+            self.assertContains(self.client.get(url), 'mailto:shop@example.com')
+
     def test_second_hand_contact_needs_the_box_ticked(self):
         url = self.used().get_absolute_url() + 'ask/'
         self.assertRedirects(self.client.get(url), url[:-4])
