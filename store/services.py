@@ -77,6 +77,8 @@ def approve_listing(product, actor):
     if not seller.is_approved:
         raise RuleError('Approve the seller first.')
 
+    old_price, product.approved_price = product.approved_price, product.price
+    product.save(update_fields=['approved_price'])
     shop = ShopSettings.load()
     if product.listing_active:                      # an edit to a live, paid listing
         product.status, product.review_note = 'available', ''
@@ -91,6 +93,8 @@ def approve_listing(product, actor):
         product.status, product.review_note = 'awaiting-payment', ''
         product.save(update_fields=['status', 'review_note'])
         result = 'waiting for the listing fee'
+    if old_price not in (None, product.price):
+        result += f', price changed from KSh {old_price:,.0f} to KSh {product.price:,.0f}'
     log(actor, 'Listing approved', product, result)
     return result
 

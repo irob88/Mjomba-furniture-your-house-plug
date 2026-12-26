@@ -1,5 +1,7 @@
+import atexit
 import io
 import json
+import os
 import shutil
 import tempfile
 import threading
@@ -27,8 +29,13 @@ MEDIA = tempfile.mkdtemp()
 FAST = override_settings(MEDIA_ROOT=MEDIA, PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 
 
-def tearDownModule():
-    shutil.rmtree(MEDIA, ignore_errors=True)
+def remove_photos(maker=os.getpid()):
+    # Parallel test workers share the folder, so only the process that made it may delete it.
+    if os.getpid() == maker:
+        shutil.rmtree(MEDIA, ignore_errors=True)
+
+
+atexit.register(remove_photos)
 
 
 def photo(name='p.jpg', size=(800, 600), gps=False):
@@ -321,17 +328,19 @@ class Listings(Base, TestCase):
                            (10000, 130), (10001, 199), (90000, 199)):
             p = self.product(f'item {price}', price=price, ownership='external-online', seller=seller,
                              status='awaiting-payment', listing_expires_at=None)
-            self.assertContains(self.client.get(f'/seller/{p.pk}/pay/'), f'KSh {fee}<')
+            page = self.client.get(f'/seller/{p.pk}/pay/')
+            for total in (fee, fee * 2, fee * 6):       # 5 days, 10 days, a month
+                self.assertContains(page, f'KSh {total:,}<')
             self.assertEqual(services.start_listing_payment(p, '0711000111').amount, fee, price)
         for url in ('/terms/', '/seller/new/'):
             page = self.client.get(url)
-            for fee in (60, 100, 130, 199):
-                self.assertContains(page, f'KSh {fee}<')
+            for fee in (60, 100, 130, 199, 398, '1,194'):
+                self.assertContains(page, f'>{fee}</td>')
 
-    def test_seller_chooses_5_or_10_days(self):
+    def test_seller_chooses_how_long(self):
         seller = self.seller()
         self.client.force_login(seller.user)
-        for plan, fee, days in (('short', 100, 5), ('long', 200, 10)):
+        for plan, fee, days in (('short', 100, 5), ('long', 200, 10), ('month', 600, 30)):
             p = self.product(plan, ownership='external-online', seller=seller, status='awaiting-payment',
                              listing_expires_at=None)
             page = self.client.get(f'/seller/{p.pk}/pay/')
@@ -619,6 +628,19 @@ class SellerArea(Base, TestCase):
         self.client.post(f'/seller/{p.pk}/edit/', self.form(price=9, status='available', main_photo=''))
         p.refresh_from_db()
         self.assertEqual((p.status, p.price), ('pending', 9))
+        self.assertNotIn(p, Product.objects.public())
+        # Staff see what the price was, until they approve the new one.
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get('/dashboard/products/'), 'was KSh 4,000')
+        self.client.post(f'/dashboard/products/{p.pk}/approve/')
+        self.assertIn(p, Product.objects.public())
+        self.assertNotContains(self.client.get('/dashboard/products/'), 'was KSh')
+        # The same for a paid item that is live, whatever the size of the change.
+        self.client.force_login(seller.user)
+        self.client.post(f'/seller/{p.pk}/edit/', self.form(price=10, main_photo=''))
+        p.refresh_from_db()
+        self.assertEqual(p.status, 'pending')
+        self.assertNotIn(p, Product.objects.public())
 
     def test_sellers_can_only_sell_second_hand(self):
         seller = self.seller()

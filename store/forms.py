@@ -261,6 +261,11 @@ class StaffProductForm(ProductForm):
             data['status'] = 'pending'
         return data
 
+    def save(self, *args, **kwargs):
+        if self.instance.status != 'pending':           # staff chose this price, so nothing to review
+            self.instance.approved_price = self.instance.price
+        return super().save(*args, **kwargs)
+
 
 class CategoryForm(forms.ModelForm):
     class Meta:

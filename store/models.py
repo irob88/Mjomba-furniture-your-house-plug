@@ -55,6 +55,8 @@ class ShopSettings(models.Model):
         help_text='Shown to sellers and customers, e.g. "M-Pesa Till 123456, or Send Money to 0712 345 678"')
 
     # What a seller pays depends on the price of the item: see fee_bands.
+    # Longer stays cost the same per day: 5 days, 10 days, or a month.
+    STAYS = (('short', 1), ('long', 2), ('month', 6))
     fee = [MinValueValidator(1), MaxValueValidator(1000)]
     fee_up_to_1500 = models.DecimalField(
         'Listing fee, items up to KSh 1,500', max_digits=8, decimal_places=2, default=60, validators=fee)
@@ -66,7 +68,7 @@ class ShopSettings(models.Model):
         'Listing fee, items above KSh 10,000', max_digits=8, decimal_places=2, default=199, validators=fee)
     listing_days = models.PositiveIntegerField(
         'Days a paid listing stays up', default=5, validators=[MinValueValidator(1)],
-        help_text='Sellers can also pay double for double the days')
+        help_text='Sellers can also pay for 2 or 6 times as long, at the same rate per day')
     # No longer used. Kept so the previous version of the site still runs while a new one goes live.
     long_listing_fee = models.DecimalField(max_digits=8, decimal_places=2, default=200, editable=False)
     long_listing_days = models.PositiveIntegerField(default=10, editable=False)
@@ -105,19 +107,21 @@ class ShopSettings(models.Model):
     @property
     def fee_bands(self):
         """(highest item price or None, fee, words)"""
-        return [(1500, self.fee_up_to_1500, 'Up to KSh 1,500'),
-                (5000, self.listing_fee, 'KSh 1,501 to 5,000'),
-                (10000, self.fee_up_to_10000, 'KSh 5,001 to 10,000'),
-                (None, self.fee_above_10000, 'Above KSh 10,000')]
+        return [(1500, self.fee_up_to_1500, 'Up to 1,500'),
+                (5000, self.listing_fee, '1,501 to 5,000'),
+                (10000, self.fee_up_to_10000, '5,001 to 10,000'),
+                (None, self.fee_above_10000, 'Above 10,000')]
 
     def plans_for(self, price):
         """What a seller can choose for an item at this price: (code, fee, days)."""
         fee = next(fee for top, fee, _ in self.fee_bands if top is None or price <= top)
-        return [('short', fee, self.listing_days), ('long', fee * 2, self.listing_days * 2)]
+        return [(code, fee * times, self.listing_days * times) for code, times in self.STAYS]
 
     @property
-    def double_days(self):
-        return self.listing_days * 2
+    def fee_table(self):
+        """The same prices as rows and columns, for showing to sellers."""
+        return {'days': [self.listing_days * times for _, times in self.STAYS],
+                'rows': [(words, [fee * times for _, times in self.STAYS]) for _, fee, words in self.fee_bands]}
 
     @classmethod
     def load(cls):
@@ -334,6 +338,8 @@ class Product(models.Model):
         blank=True
     )
 
+    # What the price was when staff last approved it, so a change stands out in review.
+    approved_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, editable=False)
     review_note = models.CharField(
         max_length=300, blank=True, help_text='Shown to the seller, e.g. why a listing was rejected')
 

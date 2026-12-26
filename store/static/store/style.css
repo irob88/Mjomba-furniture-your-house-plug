@@ -155,6 +155,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--purple); v
 /* Tables become cards on a phone */
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .7rem .8rem .7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; } th { font-size: .85rem; color: var(--soft); font-weight: 600; }
+.fees caption { text-align: left; padding: .4rem 0; } .fees th, .fees td { padding-right: .5rem; } .fees .num { padding-right: 0; padding-left: .5rem; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td form { display: inline-flex; gap: .4rem; flex-wrap: wrap; margin: 0 .3rem .3rem 0; } td input { min-height: 40px !important; width: 150px !important; padding: .3rem .6rem !important; }
 @media (max-width: 800px) { table.stack thead { display: none; } table.stack tr { display: block; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .9rem; margin-bottom: .9rem; } table.stack td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: .35rem 0; text-align: right; white-space: normal; } table.stack td::before { content: attr(data-l); color: var(--soft); font-size: .85rem; text-align: left; } table.stack td:empty { display: none; } table.stack td.acts { display: block; text-align: left; } table.stack td.acts::before { display: none; } }
