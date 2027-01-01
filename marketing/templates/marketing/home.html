@@ -1,0 +1,16 @@
+{% extends 'marketing/base.html' %}{% block dtitle %}Marketing{% endblock %}{% block mk %}
+<div class="mk-head"><h1>Marketing</h1>{% if perms.marketing.add_contentitem %}<a class="btn" href="{% url 'mk_post_new' %}">Make a post</a>{% endif %}</div>
+{% if not rules.delivery_confirmed or not rules.payment_confirmed %}<div class="note warn"><p>{% if not rules.delivery_confirmed %}Your delivery rules are not confirmed, so posts cannot promise free delivery. {% endif %}{% if not rules.payment_confirmed %}Your payment rules are not confirmed, so posts cannot mention deposits or paying on delivery.{% endif %}{% if shop.owner_id == user.pk or user.is_superuser and not shop.owner_id %} <a href="{% url 'mk_settings' %}">Confirm them in Settings</a>{% endif %}</p></div>{% endif %}
+<h2>Posts</h2><div class="stats">
+<a class="{% if awaiting %}due{% endif %}" href="{% url 'mk_posts' %}?status=awaiting"><strong>{{ awaiting }}</strong>Waiting for approval</a>
+<a class="{% if needs_info %}due{% endif %}" href="{% url 'mk_posts' %}?status=needs-info"><strong>{{ needs_info }}</strong>Need information</a>
+<a href="{% url 'mk_posts' %}?status=scheduled"><strong>{{ planned }}</strong>Scheduled</a>
+<a href="{% url 'mk_posts' %}?status=published"><strong>{{ posted }}</strong>Posted this month</a></div>
+<h2>Mjomba's products</h2><div class="stats">
+<a href="{% url 'mk_products' %}"><strong>{{ products }}</strong>In the catalogue</a>
+<div><strong>{{ on_sale }}</strong>On sale</div>
+<a class="{% if missing %}due{% endif %}" href="{% url 'mk_products' %}?show=must"><strong>{{ missing }}</strong>Cannot be advertised yet</a></div>
+<div class="two"><section><h2>Ready to post now</h2>{% for item in due %}<p><a href="{% url 'mk_post' item.pk %}">{{ item }}</a>{% if item.publish_at %}<br><span class="small muted">Planned for {{ item.publish_at|date:"j M, H:i" }}</span>{% endif %}</p>{% empty %}<p class="muted">Nothing is waiting to be posted.</p>{% endfor %}</section>
+<section><h2>Channels</h2><p class="muted">No channel is connected yet. Approved posts come with steps to post them by hand.</p><ul class="mk-plain">{% for c in channels %}<li>{{ c.0 }} <span class="pill">By hand</span></li>{% endfor %}</ul></section></div>
+<h2>Recent activity</h2>{% for e in events %}<p class="mk-event"><a href="{% url 'mk_post' e.item_id %}">{{ e.item }}</a><br><span class="small muted">{{ e.action }}, {{ e.actor|default:"automatic" }}, {{ e.created_at|date:"j M, H:i" }}</span></p>{% empty %}<p class="muted">Nothing yet.</p>{% endfor %}
+{% endblock %}

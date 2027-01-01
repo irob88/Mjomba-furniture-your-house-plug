@@ -1,0 +1,5 @@
+{% extends 'marketing/base.html' %}{% block dtitle %}Marketing settings{% endblock %}{% block mk %}<div class="reading"><h1>Marketing settings</h1>
+<p>Phone, WhatsApp and email come from the <a href="{% url 'dash_settings' %}">shop settings</a>. Prices are in KSh.</p>
+<form method="post" data-once>{% csrf_token %}{% include 'store/_form.html' %}<button class="btn">Save settings</button></form>
+<h2 class="section">Connections</h2><p>Nothing is connected yet, and no passwords or keys are kept here. Each channel will be connected and tested one at a time.</p>
+<table class="stack"><thead><tr><th>Channel</th><th>Status</th></tr></thead>{% for c in channels %}<tr><td data-l="Channel">{{ c.0 }}</td><td data-l="Status">Not connected. You post by hand.</td></tr>{% endfor %}<tr><td data-l="Channel">Google Sheets</td><td data-l="Status">By file, in Product facts.</td></tr></table></div>{% endblock %}

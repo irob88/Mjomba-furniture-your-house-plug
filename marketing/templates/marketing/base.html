@@ -1,0 +1,9 @@
+{% extends 'dashboard/base.html' %}{% load static %}
+{% block head %}<link rel="stylesheet" href="{% static 'marketing/marketing.css' %}"><script src="{% static 'marketing/marketing.js' %}" defer></script>{% endblock %}
+{% block content %}{% with at=request.resolver_match.url_name %}<nav aria-label="Marketing"><ul class="chips mk-tabs">
+<li><a href="{% url 'mk_home' %}" {% if at == 'mk_home' %}aria-current="page"{% endif %}>Overview</a></li>
+<li><a href="{% url 'mk_posts' %}" {% if 'mk_post' in at %}aria-current="page"{% endif %}>Posts</a></li>
+<li><a href="{% url 'mk_calendar' %}" {% if at == 'mk_calendar' %}aria-current="page"{% endif %}>Calendar</a></li>
+<li><a href="{% url 'mk_products' %}" {% if at == 'mk_products' or 'mk_sheet' in at %}aria-current="page"{% endif %}>Product facts</a></li>
+{% if shop.owner_id == user.pk or user.is_superuser and not shop.owner_id %}<li><a href="{% url 'mk_settings' %}" {% if at == 'mk_settings' %}aria-current="page"{% endif %}>Settings</a></li>{% endif %}
+</ul></nav>{% endwith %}{% block mk %}{% endblock %}{% endblock %}

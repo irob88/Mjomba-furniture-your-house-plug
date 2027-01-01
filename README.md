@@ -27,9 +27,22 @@ Setting up on a new computer: create a virtual environment, run `pip install -r 
 
 Fees, rates and times are in Dashboard > Settings. Give staff access in /admin/ by ticking "Staff status" and adding one of the groups: Shop staff, Shop managers or Finance.
 
+## Marketing (`marketing/`, at /dashboard/marketing/)
+
+| Step | Rule |
+|---|---|
+| Who | Give someone the Marketing role in Dashboard > Team. They prepare posts. Only the shop owner approves them. |
+| Facts | Posts use the shop's own products and prices. Outside sellers' items are never advertised. |
+| Checks | A wrong price, a missing fact, or an unconfirmed promise (free delivery, deposits) stops a post. |
+| Approval | Covers exactly what the owner saw. A new text, photo, price, date or stock status cancels it. |
+| Posting | By hand, with steps for each channel. No channel is connected, and nothing is posted by itself. |
+| Google Sheets | By file: download the sheet in Product facts, fill it in, save as CSV, upload, tick what to keep. Only the owner can change prices. |
+
+No new environment variables are needed. Everything is in the same database, so `backup_data` includes it.
+
 ## Test
 
-    python manage.py test store
+    python manage.py test
 
 One test needs PostgreSQL (two people buying the last item). It is skipped on SQLite. Set `DATABASE_URL` to include it.
 

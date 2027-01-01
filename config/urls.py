@@ -10,6 +10,7 @@ admin.site.site_header = admin.site.site_title = 'Mjomba Your House Plug records
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('dashboard/marketing/', include('marketing.urls')),
     path('', include('store.urls')),
 ]
 

@@ -11,6 +11,7 @@
 {% if perms.store.view_sale %}<a href="{% url 'dash_sales' %}" {% if 'dash_sale' in at %}aria-current="page"{% endif %}>Sales</a>{% endif %}
 {% if perms.store.view_listingpayment %}<a href="{% url 'dash_payments' %}" {% if 'dash_payment' in at %}aria-current="page"{% endif %}>Listing fees</a>{% endif %}
 {% if perms.store.view_referral %}<a href="{% url 'dash_referrals' %}" {% if 'dash_referral' in at %}aria-current="page"{% endif %}>Referrals</a>{% endif %}
+{% if perms.marketing.view_contentitem %}<a href="{% url 'mk_home' %}" {% if 'mk_' in at %}aria-current="page"{% endif %}>Marketing</a>{% endif %}
 {% if perms.store.change_shopsettings %}<a href="{% url 'dash_settings' %}" {% if at == 'dash_settings' %}aria-current="page"{% endif %}>Settings</a>{% endif %}
 {% if perms.store.view_auditlog %}<a href="{% url 'dash_history' %}" {% if at == 'dash_history' %}aria-current="page"{% endif %}>History</a>{% endif %}
 {% if user.is_superuser %}<a href="{% url 'dash_team' %}" {% if at == 'dash_team' %}aria-current="page"{% endif %}>Team</a>{% endif %}

@@ -1,0 +1,5 @@
+{% extends 'marketing/base.html' %}{% block dtitle %}Edit post{% endblock %}{% block mk %}<div class="reading"><h1>{{ item }}</h1>
+{% if was_approved %}<div class="note warn"><p>This post is approved. Saving a change cancels the approval.</p></div>{% endif %}
+{% if item.product %}<p>Shop price: <strong>KSh {{ item.product.price|floatformat:"-2g" }}</strong>. Use this exact price in the text.</p>{% endif %}
+<form method="post" data-once data-limit="{{ limit }}">{% csrf_token %}{% include 'store/_form.html' %}<p class="small" id="count" aria-live="polite">{{ item.get_channel_display }} accepts up to {{ limit }} letters.</p>
+<div class="row"><button class="btn" name="submit" value="1">Save and send for approval</button><button class="btn plain">Save draft</button></div></form></div>{% endblock %}

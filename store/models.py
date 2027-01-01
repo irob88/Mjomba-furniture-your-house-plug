@@ -283,6 +283,13 @@ class Product(models.Model):
         related_name='products'
     )
 
+    # For adverts and the product sheet. All optional. The database fills these in by itself,
+    # so the previous version of the site can still add products.
+    sku = models.CharField('Product code', max_length=40, unique=True, null=True, blank=True)
+    dimensions = models.CharField('Size', max_length=100, blank=True, default='', db_default='', help_text='For example 5 x 6 ft')
+    material = models.CharField(max_length=100, blank=True, default='', db_default='')
+    colour = models.CharField(max_length=60, blank=True, default='', db_default='')
+
     description = models.TextField()
     price = models.DecimalField(
         max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('1'))])

@@ -1,0 +1,8 @@
+{% extends 'marketing/base.html' %}{% block dtitle %}Make a post{% endblock %}{% block mk %}<div class="reading"><h1>Make a post</h1>
+<p>Each product gets one draft for each place you choose. The starter text uses only what is saved in the shop, and you can change every word.</p>
+<form method="post" data-once>{% csrf_token %}{{ form.non_field_errors }}
+<fieldset class="mk-set"><legend class="label">{{ form.channels.label }}</legend>{{ form.channels.errors }}<div class="mk-picks">{% for c in form.channels %}<label>{{ c.tag }}{{ c.choice_label }}</label>{% endfor %}</div></fieldset>
+<div class="field"><label for="{{ form.angle.id_for_label }}">{{ form.angle.label }}</label>{{ form.angle }}{{ form.angle.errors }}</div>
+<fieldset class="mk-set"><legend class="label">{{ form.products.label }}</legend><p class="small">Leave empty for a post that is not about one product, such as repairs.</p>{{ form.products.errors }}<div class="mk-picks mk-scroll">{% for p in form.products %}<label>{{ p.tag }}<span>{{ p.choice_label }}<br><span class="small muted">KSh {{ p.data.value.instance.price|floatformat:"-2g" }}</span></span></label>{% empty %}<p>Nothing is on sale right now.</p>{% endfor %}</div></fieldset>
+<div class="field"><label for="{{ form.campaign.id_for_label }}">{{ form.campaign.label }}</label>{{ form.campaign }}{{ form.campaign.errors }}</div>
+<button class="btn">Make the drafts</button></form></div>{% endblock %}

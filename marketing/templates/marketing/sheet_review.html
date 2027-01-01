@@ -1,0 +1,11 @@
+{% extends 'marketing/base.html' %}{% block dtitle %}Check the sheet{% endblock %}{% block mk %}
+<h1>Check the sheet</h1><p><strong>{{ sheet.file_name }}</strong>, uploaded {{ sheet.created_at|date:"j M, H:i" }}</p>
+{% if sheet.problems %}<div class="note warn"><p><strong>These rows were left out:</strong></p><ul>{% for p in sheet.problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+{% if sheet.applied_at %}<div class="note good"><p>This sheet was used on {{ sheet.applied_at|date:"j M Y, H:i" }}.</p></div>
+{% elif rows %}<p>Tick what should be saved to the shop. Gaps being filled are ticked already. Prices and anything that replaces what you have are not.</p>
+<form method="post" data-once>{% csrf_token %}<table class="stack"><thead><tr><th>Save</th><th>Product</th><th>Fact</th><th>In the shop now</th><th>In the sheet</th></tr></thead>{% for r in rows %}<tr>
+<td data-l="Save"><input type="checkbox" name="keep" value="{{ r.n }}" aria-label="Save {{ r.label }} for {{ r.name }}" {% if r.locked %}disabled{% elif r.ticked %}checked{% endif %}></td>
+<td data-l="Product">{{ r.name }}</td><td data-l="Fact"><span>{{ r.label }}{% if r.locked %}<br><span class="small">Only the owner can change prices</span>{% endif %}</span></td>
+<td data-l="In the shop now"><span class="mk-cell">{{ r.old|default:"Empty"|truncatechars:160 }}</span></td><td data-l="In the sheet"><strong class="mk-cell">{{ r.new|truncatechars:160 }}</strong></td></tr>{% endfor %}</table><br>
+<button class="btn">Save the ticked changes</button> <a class="btn plain" href="{% url 'mk_products' %}">Not now</a></form>
+{% else %}<div class="note"><p>The sheet matches the shop. There is nothing to change.</p></div>{% endif %}{% endblock %}

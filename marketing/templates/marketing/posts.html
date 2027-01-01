@@ -1,0 +1,6 @@
+{% extends 'marketing/base.html' %}{% block dtitle %}Posts{% endblock %}{% block mk %}
+<div class="mk-head"><h1>Posts</h1>{% if perms.marketing.add_contentitem %}<a class="btn" href="{% url 'mk_post_new' %}">Make a post</a>{% endif %}</div>
+{% include 'dashboard/_tabs.html' %}
+<div class="mk-list">{% for item in page %}<article class="mk-post">{% if item.image %}<img src="{% if item.photo_id %}{{ item.image.url }}{% else %}{{ item.product.card_image.url }}{% endif %}" alt="" loading="lazy">{% else %}<div class="mk-noimg">No photo</div>{% endif %}
+<div><h2><a href="{% url 'mk_post' item.pk %}">{{ item }}</a></h2><p><span class="pill {% if item.status == 'awaiting' or item.status == 'needs-info' %}pending{% elif item.status == 'scheduled' or item.status == 'published' %}approved{% else %}{{ item.status }}{% endif %}">{{ item.get_status_display }}</span>{% if item.publish_at %} <span class="small">{{ item.publish_at|date:"D j M, H:i" }}</span>{% endif %}{% if item.campaign %} <span class="small muted">{{ item.campaign }}</span>{% endif %}</p><p class="small muted">{{ item.caption|truncatechars:140|default:"No text yet" }}</p></div></article>
+{% empty %}<div class="empty"><p>No posts here yet.</p></div>{% endfor %}</div>{% include 'store/_pages.html' %}{% endblock %}

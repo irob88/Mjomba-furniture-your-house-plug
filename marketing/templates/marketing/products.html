@@ -1,0 +1,15 @@
+{% extends 'marketing/base.html' %}{% block dtitle %}Product facts{% endblock %}{% block mk %}
+<h1>Product facts</h1><p>Posts only use facts saved here, so fill in what you know. Only Mjomba's own items are listed.</p>
+{% for s in imports %}<div class="note warn"><p><a href="{% url 'mk_sheet_review' s.pk %}">{{ s.file_name }}</a> is uploaded but not saved to the shop yet.</p></div>{% endfor %}
+<details class="panel"><summary><strong>Fill many products at once with Google Sheets</strong></summary><ol>
+<li><a href="{% url 'mk_sheet_download' %}">Download your products as a sheet</a>.</li>
+<li>In Google Sheets choose File, Import, and open it. Fill in the gaps. Leave the ID column alone.</li>
+<li>Choose File, Download, Comma-separated values.</li><li>Upload it here. You will see every change before it is saved.</li></ol>
+{% if perms.store.change_product %}<form method="post" enctype="multipart/form-data" action="{% url 'mk_sheet_upload' %}" data-once>{% csrf_token %}{% include 'store/_form.html' %}<button class="btn">Upload and check</button></form>{% endif %}</details>
+<ul class="chips"><li><a href="?" {% if not show %}aria-current="page"{% endif %}>All</a></li><li><a href="?show=must" {% if show == 'must' %}aria-current="page"{% endif %}>Cannot be advertised</a></li><li><a href="?show=any" {% if show == 'any' %}aria-current="page"{% endif %}>Something missing</a></li></ul><br>
+<table class="stack"><thead><tr><th>Product</th><th class="num">Price</th><th>Facts saved</th><th>Missing</th><th><span class="sr">Actions</span></th></tr></thead>{% for r in page %}<tr>
+<td data-l="Product"><span>{{ r.p.name }}<br><span class="small muted">{{ r.p.category }}, {{ r.p.status_label }}</span></span></td>
+<td class="num" data-l="Price">KSh {{ r.p.price|floatformat:"-2g" }}</td>
+<td data-l="Facts saved"><span>{% if r.p.sku %}{{ r.p.sku }}<br>{% endif %}{% if r.p.dimensions %}{{ r.p.dimensions }}<br>{% endif %}{% if r.p.material %}{{ r.p.material }}<br>{% endif %}{{ r.p.colour }}</span></td>
+<td data-l="Missing"><span>{% if r.must %}<strong>Needed: {{ r.must|join:", " }}</strong><br>{% endif %}<span class="small">{{ r.nice|join:", "|default:"Nothing" }}</span></span></td>
+<td class="acts">{% if perms.store.change_product %}<a class="btn small plain" href="{% url 'dash_product_edit' r.p.pk %}">Edit</a> {% endif %}{% if perms.marketing.add_contentitem and r.p.status == 'available' and not r.must %}<a class="btn small" href="{% url 'mk_post_new' %}?product={{ r.p.pk }}">Make a post</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">Nothing here.</td></tr>{% endfor %}</table>{% include 'store/_pages.html' %}{% endblock %}

@@ -479,9 +479,9 @@ def move_referral(referral, status, actor, reference='', note=''):
 
 # ------------------------------------------------------------------ team
 
-TEAM_GROUPS = ('Shop staff', 'Shop managers', 'Finance')
+TEAM_GROUPS = ('Shop staff', 'Shop managers', 'Finance', 'Marketing')
 TEAM_ROLES = [('none', 'No access (customer only)'), ('Shop staff', 'Shop staff'),
-              ('Shop managers', 'Shop manager'), ('Finance', 'Finance'), ('full', 'Full admin')]
+              ('Shop managers', 'Shop manager'), ('Finance', 'Finance'), ('Marketing', 'Marketing'), ('full', 'Full admin')]
 
 
 def team_role(user):

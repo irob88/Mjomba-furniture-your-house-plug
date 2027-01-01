@@ -237,7 +237,8 @@ class SellerProductForm(ProductForm):
 
 class StaffProductForm(ProductForm):
     class Meta(ProductForm.Meta):
-        fields = ProductForm.Meta.fields + ('ownership', 'seller', 'status', 'is_popular')
+        fields = ProductForm.Meta.fields + (
+            'sku', 'dimensions', 'material', 'colour', 'ownership', 'seller', 'status', 'is_popular')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
