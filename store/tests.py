@@ -191,6 +191,20 @@ class CustomerPayments(Base, TestCase):
     def take(self, order, kind, amount=None, receipt='', **kw):
         return services.record_order_payment(order, kind, amount and Decimal(amount), self.admin, receipt, **kw)
 
+    def test_customised_items_need_40_percent_first(self):
+        plain = self.confirmed(name='Plain')
+        custom = self.confirmed(name='Custom', availability_type='made-to-order')
+        self.assertEqual((plain.deposit_needed, custom.deposit_needed), (0, custom.total * 40 / 100))
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(f'/dashboard/orders/{custom.pk}/'), '40% deposit is KSh')
+        self.assertNotContains(self.client.get(f'/dashboard/orders/{plain.pk}/'), '40% deposit')
+        for url in ('/terms/', '/custom-furniture-policy/', '/cart/'):
+            self.assertContains(self.client.get(url), '40%')
+        shop = ShopSettings.load()
+        shop.deposit_percent = 50
+        shop.save()
+        self.assertContains(self.client.get('/terms/'), '50%')
+
     def test_deposit_only_for_custom_designs_and_only_if_agreed(self):
         with self.assertRaisesMessage(services.RuleError, 'only for made-to-order'):
             self.take(self.confirmed(), 'deposit', 5000, 'AAAA1111', agreed=True)
@@ -463,7 +477,7 @@ class ShopPages(Base, TestCase):
         self.assertNotContains(page, 'interested%20in%20Used')
         self.assertContains(self.client.get('/furniture/'), 'Never pay in advance', 1)
         self.assertNotContains(page, 'need a deposit')
-        self.assertContains(self.client.get(self.product('Custom sofa', availability_type='made-to-order').get_absolute_url()), 'may need a deposit')
+        self.assertContains(self.client.get(self.product('Custom sofa', availability_type='made-to-order').get_absolute_url()), '40% deposit')
 
     def used(self, **kw):
         item = self.product('Used bed', **kw)

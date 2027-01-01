@@ -18,7 +18,7 @@ Setting up on a new computer: create a virtual environment, run `pip install -r 
 |---|---|
 | Order | An order is an enquiry. It holds no stock until staff confirm it. |
 | Confirm | Holds the stock for 48 hours, then gives it back automatically. |
-| Payment | Customers pay after delivery. Custom designs can have a deposit if the customer agrees. Staff record both on the order's page. Customers are never sent M-Pesa prompts. |
+| Payment | Customers pay after delivery. Customised items need a deposit first (40%, editable in Settings). Staff record both on the order's page. Customers are never sent M-Pesa prompts. |
 | Record sale | Takes the stock, works out the commission and creates any referral reward. |
 | Outside sellers | Approved once. Every new or edited listing is approved too. |
 | Listing fee | First listing free for 24 hours, then 5 days for KSh 60 (item up to 1,500), 100 (to 5,000), 130 (to 10,000) or 199 (above). Same rate per day for 10 or 30 days. |

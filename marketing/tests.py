@@ -167,6 +167,12 @@ class Posts(Marketing, TestCase):
         self.assertEqual(services.problems(elsewhere), [])
         self.assertTrue(services.warnings(elsewhere))            # the owner is shown the real rule
 
+    def test_the_owners_own_rule_needs_no_second_look(self):
+        rule = 'Customised items need a 40% deposit.'
+        MarketingSettings(payment_rules=rule, payment_confirmed=True).save()
+        self.assertEqual(services.warnings(self.post(caption=rule)), [])
+        self.assertTrue(services.warnings(self.post(caption=rule + ' 10% off')))
+
     def test_changes_cancel_the_approval(self):
         changes = [{'price': 15000}, {'quantity': 0}, {'status': 'sold'}, {'image': 'products/y.jpg'}]
         for n, change in enumerate(changes):

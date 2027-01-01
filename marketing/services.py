@@ -111,12 +111,14 @@ def problems(item):
 
 def warnings(item):
     """Worth a second look, but the owner decides."""
-    found = []
-    claims = sorted({m.group(0).lower() for m in CLAIMS.finditer(item.caption)})
+    found, rules = [], MarketingSettings.load()
+    text = item.caption
+    for rule in filter(None, (rules.delivery_rules, rules.payment_rules)):
+        text = text.replace(rule, '')               # the owner already confirmed these words
+    claims = sorted({m.group(0).lower() for m in CLAIMS.finditer(text)})
     if claims:
         found.append(f'Check this is true: {", ".join(claims)}.')
-    rules = MarketingSettings.load()
-    if FREE_DELIVERY.search(item.caption.replace(rules.delivery_rules, '') if rules.delivery_rules else item.caption):
+    if FREE_DELIVERY.search(text):
         found.append(f'This promises free delivery. Your rule is: {rules.delivery_rules or "not written yet"}')
     if not item.product and amounts(item.caption):
         found.append('This post has a price but no product, so the shop cannot check it.')

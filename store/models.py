@@ -1,6 +1,6 @@
 import secrets
 import uuid
-from decimal import Decimal
+from decimal import ROUND_UP, Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -86,6 +86,10 @@ class ShopSettings(models.Model):
         'Referral reward below the threshold (%)', max_digits=5, decimal_places=2, default=10, validators=percent)
     referral_above = models.DecimalField(
         'Referral reward at or above the threshold (%)', max_digits=5, decimal_places=2, default=15, validators=percent)
+
+    deposit_percent = models.PositiveSmallIntegerField(
+        'Deposit for customised furniture (% of the price)', default=40, db_default=40,
+        validators=[MinValueValidator(1), MaxValueValidator(99)])
 
     reservation_hours = models.PositiveIntegerField(
         'Hours a confirmed order holds stock', default=48, validators=[MinValueValidator(1)])
@@ -579,8 +583,17 @@ class Order(models.Model):
     @property
     def has_custom_item(self):
         # Second-hand items never take a deposit, whatever their availability says.
-        return any(i.product.availability_type == 'made-to-order' and i.product.condition != 'second-hand'
-                   for i in self.items.all())
+        return bool(self._custom_items())
+
+    def _custom_items(self):
+        return [i for i in self.items.all()
+                if i.product.availability_type == 'made-to-order' and i.product.condition != 'second-hand']
+
+    @property
+    def deposit_needed(self):
+        """What the customer pays before a custom design is made, in whole shillings."""
+        price = sum(i.unit_price * i.quantity for i in self._custom_items())
+        return (price * ShopSettings.load().deposit_percent / 100).quantize(Decimal(1), ROUND_UP) if price else 0
 
     def __str__(self):
         return self.reference
