@@ -210,6 +210,12 @@ MPESA["TRANSACTION_TYPE"] = os.getenv("MPESA_TRANSACTION_TYPE", "CustomerPayBill
 MPESA["CALLBACK_BASE"] = os.getenv("MPESA_CALLBACK_BASE", "").rstrip("/")
 MPESA["PARTY_B"] = os.getenv("MPESA_PARTY_B", MPESA["SHORTCODE"])
 
+# Posting to Facebook and Instagram. Off until the page number and key are set.
+META = {key: os.getenv(f"META_{key}", "").strip() for key in ("PAGE_ID", "PAGE_TOKEN", "INSTAGRAM_ID", "APP_SECRET")}
+META["VERSION"] = os.getenv("META_VERSION", "v27.0").strip()
+# The timer that sends due posts must know this word.
+MARKETING_RUN_KEY = os.getenv("MARKETING_RUN_KEY", "").strip()
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,

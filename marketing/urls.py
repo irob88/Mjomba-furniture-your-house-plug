@@ -14,5 +14,7 @@ urlpatterns = [
     path('posts/<int:pk>/edit/', views.post_edit, name='mk_post_edit'),
     path('posts/<int:pk>/<slug:action>/', views.post_action, name='mk_post_action'),
     path('calendar/', views.calendar, name='mk_calendar'),
+    path('test-connection/', views.test_connection, name='mk_test'),
+    path('run/', views.run, name='mk_run'),
     path('settings/', views.marketing_settings, name='mk_settings'),
 ]

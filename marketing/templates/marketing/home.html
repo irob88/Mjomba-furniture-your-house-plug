@@ -4,6 +4,7 @@
 <h2>Posts</h2><div class="stats">
 <a class="{% if awaiting %}due{% endif %}" href="{% url 'mk_posts' %}?status=awaiting"><strong>{{ awaiting }}</strong>Waiting for approval</a>
 <a class="{% if needs_info %}due{% endif %}" href="{% url 'mk_posts' %}?status=needs-info"><strong>{{ needs_info }}</strong>Need information</a>
+{% if failed %}<a class="due" href="{% url 'mk_posts' %}?status=failed"><strong>{{ failed }}</strong>Failed to post</a>{% endif %}
 <a href="{% url 'mk_posts' %}?status=scheduled"><strong>{{ planned }}</strong>Scheduled</a>
 <a href="{% url 'mk_posts' %}?status=published"><strong>{{ posted }}</strong>Posted this month</a></div>
 <h2>Mjomba's products</h2><div class="stats">
@@ -11,6 +12,6 @@
 <div><strong>{{ on_sale }}</strong>On sale</div>
 <a class="{% if missing %}due{% endif %}" href="{% url 'mk_products' %}?show=must"><strong>{{ missing }}</strong>Cannot be advertised yet</a></div>
 <div class="two"><section><h2>Ready to post now</h2>{% for item in due %}<p><a href="{% url 'mk_post' item.pk %}">{{ item }}</a>{% if item.publish_at %}<br><span class="small muted">Planned for {{ item.publish_at|date:"j M, H:i" }}</span>{% endif %}</p>{% empty %}<p class="muted">Nothing is waiting to be posted.</p>{% endfor %}</section>
-<section><h2>Channels</h2><p class="muted">No channel is connected yet. Approved posts come with steps to post them by hand.</p><ul class="mk-plain">{% for c in channels %}<li>{{ c.0 }} <span class="pill">By hand</span></li>{% endfor %}</ul></section></div>
+<section><h2>Channels</h2><p class="muted">"By hand" means an approved post comes with steps for you to post it.</p><ul class="mk-plain">{% for c in channels %}<li>{{ c.name }} <span class="pill{% if c.auto %} approved{% elif c.link.error %} rejected{% endif %}">{% if c.auto %}Posts by itself{% elif c.link.error %}Connection problem{% else %}By hand{% endif %}</span></li>{% endfor %}</ul></section></div>
 <h2>Recent activity</h2>{% for e in events %}<p class="mk-event"><a href="{% url 'mk_post' e.item_id %}">{{ e.item }}</a><br><span class="small muted">{{ e.action }}, {{ e.actor|default:"automatic" }}, {{ e.created_at|date:"j M, H:i" }}</span></p>{% empty %}<p class="muted">Nothing yet.</p>{% endfor %}
 {% endblock %}

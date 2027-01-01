@@ -49,6 +49,11 @@ class MarketingSettings(models.Model):
         'Posts you plan each week', default=3, validators=[MinValueValidator(1), MaxValueValidator(50)])
     best_times = models.CharField('Best times to post', max_length=100, blank=True, help_text='For example 7pm to 9pm')
 
+    auto_facebook = models.BooleanField(
+        'Post to Facebook by itself after I approve', default=False, db_default=False, help_text='Works once Facebook is connected.')
+    auto_instagram = models.BooleanField(
+        'Post to Instagram by itself after I approve', default=False, db_default=False, help_text='Works once Instagram is connected.')
+
     def save(self, *args, **kwargs):
         self.pk = 1
         super().save(*args, **kwargs)
@@ -65,6 +70,7 @@ class ContentItem(models.Model):
         ('awaiting', 'Awaiting approval'),
         ('approved', 'Approved'),
         ('scheduled', 'Scheduled'),
+        ('sending', 'Being posted'),
         ('published', 'Published'),
         ('rejected', 'Rejected'),
         ('failed', 'Failed'),
@@ -90,6 +96,11 @@ class ContentItem(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
     approved_at = models.DateTimeField(null=True)
     approved_print = models.CharField(max_length=64, blank=True)
+    # The owner approved it knowing the website would post it.
+    auto = models.BooleanField(default=False, db_default=False)
+    sending_since = models.DateTimeField(null=True)
+    post_error = models.CharField(max_length=400, blank=True, default='', db_default='')
+    remote_id = models.CharField(max_length=100, blank=True, default='', db_default='')
     published_at = models.DateTimeField(null=True)
     published_link = models.URLField(max_length=500, blank=True)
 
@@ -126,6 +137,17 @@ class ContentEvent(models.Model):
 
     class Meta:
         ordering = ['-created_at', '-id']
+
+
+class Connection(models.Model):
+    """What Meta answered the last time we asked. Keys are never stored here."""
+
+    channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES, unique=True)
+    ok = models.BooleanField(default=False)
+    name = models.CharField(max_length=200, blank=True)
+    account = models.CharField(max_length=60, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+    checked_at = models.DateTimeField(null=True)
 
 
 class SheetImport(models.Model):

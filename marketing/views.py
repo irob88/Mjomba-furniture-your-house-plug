@@ -1,22 +1,26 @@
 import calendar as months
+import hmac
+import time as clock
 from datetime import date, datetime, time, timedelta
 from functools import wraps
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from store.services import RuleError, log
 
-from . import services, sheets
+from . import channels, services, sheets
 from .forms import ContentForm, NewPostsForm, PostedForm, SettingsForm, SheetForm
-from .models import CHANNELS, ContentEvent, ContentItem, MarketingSettings, SheetImport
+from .models import CHANNELS, Connection, ContentEvent, ContentItem, MarketingSettings, SheetImport
 
 
 def team(perm='view_contentitem'):
@@ -58,7 +62,8 @@ def home(request):
         'posted': items.filter(status='published', published_at__gte=month).count(),
         'due': items.filter(status__in=services.LIVE).exclude(publish_at__gt=now).select_related('product')[:10],
         'events': ContentEvent.objects.select_related('item__product', 'actor')[:10],
-        'rules': MarketingSettings.load(), 'channels': CHANNELS.values()})
+        'failed': items.filter(status='failed').count(),
+        'rules': MarketingSettings.load(), 'channels': channel_rows()})
 
 
 # --------------------------------------------------------------- products
@@ -136,8 +141,7 @@ def posts(request):
     return render(request, 'marketing/posts.html', {
         'page': Paginator(rows, 30).get_page(request.GET.get('page')), 'status': status,
         'query': f'status={status}' if status else '',
-        # "Failed" appears once a channel is really connected.
-        'statuses': [s for s in ContentItem.STATUS_CHOICES if s[0] != 'failed']})
+        'statuses': [s for s in ContentItem.STATUS_CHOICES if s[0] != 'sending']})
 
 
 @team('add_contentitem')
@@ -165,7 +169,7 @@ def post_detail(request, pk):
     done = item.status == 'published'
     return render(request, 'marketing/post.html', {
         'item': item, 'problems': [] if done else services.problems(item), 'warnings': [] if done else services.warnings(item),
-        'print': item.fingerprint(), 'is_owner': services.is_owner(request.user),
+        'print': item.fingerprint(), 'auto': services.will_post(item.channel), 'now': timezone.now(), 'is_owner': services.is_owner(request.user),
         'ready': services.ready(item), 'steps': CHANNELS[item.channel][2], 'form': PostedForm(),
         'events': item.events.select_related('actor')})
 
@@ -173,7 +177,7 @@ def post_detail(request, pk):
 @team('change_contentitem')
 def post_edit(request, pk):
     item, before = _item(pk), _item(pk)
-    if item.status == 'published':
+    if item.status in ('published', 'sending'):
         messages.error(request, 'This was already posted, so it cannot be changed.')
         return redirect('mk_post', pk)
     form = ContentForm(request.POST or None, instance=item)
@@ -198,6 +202,15 @@ def post_edit(request, pk):
         'item': item, 'form': form, 'limit': CHANNELS[item.channel][1], 'was_approved': before.status in services.LIVE})
 
 
+def _report(request, item):
+    if item and item.status == 'published':
+        messages.success(request, f'Posted on {item.get_channel_display()}.')
+    elif item:
+        messages.error(request, 'It was not posted. The reason is below.')
+    else:
+        messages.error(request, 'It was not posted, because something about it changed. Look at it again.')
+
+
 @team('change_contentitem')
 @require_POST
 def post_action(request, pk, action):
@@ -210,8 +223,18 @@ def post_action(request, pk, action):
             else:
                 messages.error(request, 'It needs something fixed first. See below.')
         elif action == 'approve':
-            services.approve(item, request.user, request.POST.get('print', ''))
-            messages.success(request, 'Approved. It is ready to post by hand.')
+            item = services.approve(item, request.user, request.POST.get('print', ''), request.POST.get('auto') == '1')
+            _next_look['at'] = 0
+            if not item.auto:
+                messages.success(request, 'Approved. It is ready to post by hand.')
+            elif item.publish_at and item.publish_at > timezone.now():
+                messages.success(request, f'Approved. The website will post it on {item.get_channel_display()} at the time you chose.')
+            else:
+                _report(request, services.send(item, request.user))
+        elif action == 'retry':
+            if not services.is_owner(request.user):
+                raise RuleError('Only the shop owner can post this.')
+            _report(request, services.send(item, request.user, retry=item.status == 'failed'))
         elif action == 'reject':
             services.reject(item, request.user, request.POST.get('reason', ''))
             messages.success(request, 'Rejected.')
@@ -271,4 +294,43 @@ def marketing_settings(request):
         log(request.user, 'Marketing settings changed', 'Marketing', ', '.join(form.changed_data))
         messages.success(request, 'Settings saved.')
         return redirect('mk_settings')
-    return render(request, 'marketing/settings.html', {'form': form, 'channels': CHANNELS.values()})
+    return render(request, 'marketing/settings.html', {
+        'form': form, 'channels': channel_rows(), 'has_keys': channels.has_keys(), 'timer': bool(settings.MARKETING_RUN_KEY)})
+
+
+def channel_rows():
+    """Each channel and what is really true about it."""
+    known = {c.channel: c for c in Connection.objects.all()} if channels.has_keys() else {}
+    return [{'name': row[0], 'auto': services.will_post(code), 'can': code in channels.AUTOMATIC,
+             'link': known.get(code)} for code, row in CHANNELS.items()]
+
+
+@owner_only
+@require_POST
+def test_connection(request):
+    channels.test()
+    for c in Connection.objects.all():
+        if c.ok:
+            messages.success(request, f'{c.get_channel_display()} answered: {c.name}.')
+        else:
+            messages.error(request, f'{c.get_channel_display()}: {c.error}')
+    return redirect('mk_settings')
+
+
+# The timer knocks every 10 minutes. Between posts we answer without waking the database,
+# which has limited free hours, and look again at least once an hour.
+_next_look = {'at': 0}
+
+
+@csrf_exempt
+@require_POST
+def run(request):
+    key = settings.MARKETING_RUN_KEY
+    if not key or not hmac.compare_digest(request.headers.get('X-Run-Key', '').encode(), key.encode()):
+        raise Http404
+    if clock.time() < _next_look['at']:
+        return JsonResponse({'looked': False})
+    sent, due = services.send_due()
+    wait = max(0, (due - timezone.now()).total_seconds()) if due else 3600
+    _next_look['at'] = clock.time() + min(wait, 3600)
+    return JsonResponse({'looked': True, 'sent': sent})

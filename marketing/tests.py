@@ -1,6 +1,8 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
+import requests
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -11,8 +13,8 @@ from store.models import Product, ShopSettings
 from store.services import RuleError, set_team_role
 from store.tests import FAST, Base
 
-from . import services, sheets
-from .models import CHANNELS, ContentEvent, ContentItem, MarketingSettings, SheetImport
+from . import channels, services, sheets, views
+from .models import CHANNELS, Connection, ContentEvent, ContentItem, MarketingSettings, SheetImport
 
 ROOT = '/dashboard/marketing/'
 
@@ -296,3 +298,196 @@ class Sheets(Marketing, TestCase):
             self.upload(text)
         self.client.post(ROOT + 'products/import/', {'sheet': SimpleUploadedFile('a.xlsx', b'PK\x03\x04\xff\xfe')})
         self.assertEqual(SheetImport.objects.count(), before)
+
+
+KEYS = {'PAGE_ID': '11', 'PAGE_TOKEN': 'SECRETKEY', 'APP_SECRET': 'shh', 'INSTAGRAM_ID': ''}
+
+
+class Meta:
+    """Stands in for Meta. Remembers every call."""
+
+    def __init__(self, **answers):
+        self.calls, self.answers = [], answers
+
+    def __call__(self, method, url, timeout, params=None, data=None):
+        sent, path = params or data, url.split('/', 4)[4]
+        self.calls.append((method, path, sent))
+        assert sent['access_token'] == 'SECRETKEY' and len(sent['appsecret_proof']) == 64
+        last = path.split('/')[-1]
+        answer = self.answers.get(last) or self.answers.get(sent.get('fields')) or {
+            'photos': {'id': '5', 'post_id': '11_5'}, 'feed': {'id': '11_6'}, 'media': {'id': '70'},
+            'media_publish': {'id': '71'}, 'name': {'name': 'Mjomba Furniture'}, 'username': {'username': 'mjomba'},
+            'instagram_business_account': {'instagram_business_account': {'id': '22'}},
+            'status_code': {'status_code': 'FINISHED'}, 'permalink_url': {'permalink_url': 'https://facebook.com/p/5'},
+            'permalink': {'permalink': 'https://instagram.com/p/71'}}[sent['fields'] if method == 'GET' else last]
+        if isinstance(answer, Exception):
+            raise answer
+        reply = mock.Mock(ok='error' not in answer, status_code=400 if 'error' in answer else 200)
+        reply.json.return_value = answer
+        return reply
+
+    def posted(self):
+        return [path for method, path, _ in self.calls if method == 'POST' and not path.endswith('/media')]
+
+
+@FAST
+class DirectPosting(Marketing, TestCase):
+    def setUp(self):
+        super().setUp()
+        for patch in (mock.patch.dict(channels.CONF, KEYS), mock.patch.object(
+                channels, 'photo_url', return_value='https://res.cloudinary.com/x.jpg'), mock.patch('time.sleep')):
+            patch.start()
+            self.addCleanup(patch.stop)
+        views._next_look['at'] = 0
+        for channel in channels.AUTOMATIC:
+            Connection.objects.create(channel=channel, ok=True, name='Mjomba', checked_at=timezone.now())
+        MarketingSettings(auto_facebook=True, auto_instagram=True).save()
+        timer = self.settings(MARKETING_RUN_KEY='knock')
+        timer.enable()
+        self.addCleanup(timer.disable)
+
+    def meta(self, **answers):
+        fake = Meta(**answers)
+        patch = mock.patch.object(channels.requests, 'request', fake)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return fake
+
+    def approve(self, item, auto='1', by=None):
+        self.client.force_login(by or self.admin)
+        reply = self.client.post(f'{ROOT}posts/{item.pk}/approve/', {'print': item.fingerprint(), 'auto': auto}, follow=True)
+        item.refresh_from_db()
+        return reply
+
+    def waiting(self, **kw):
+        return services.submit(self.post(**kw), self.worker)
+
+    def scheduled(self, hours, **kw):
+        item = self.waiting(publish_at=timezone.now() + timedelta(hours=5), **kw)
+        services.approve(item, self.admin, item.fingerprint(), auto=True)
+        item.refresh_from_db()
+        item.publish_at = timezone.now() + timedelta(hours=hours)
+        item.approved_print = item.fingerprint()
+        item.save()
+        return item
+
+    def test_approve_posts_once_on_each_channel(self):
+        for channel, last in (('facebook', '11/photos'), ('instagram', '22/media_publish')):
+            fake, item = self.meta(), self.waiting(channel=channel, caption=f'{channel} sofa')
+            self.assertEqual(fake.calls, [])
+            self.client.force_login(self.admin)
+            self.assertContains(self.client.get(f'{ROOT}posts/{item.pk}/'), 'Approve and post now')
+            self.approve(item)
+            self.assertEqual((item.status, fake.posted()), ('published', [last]))
+            self.assertIn(channel, item.published_link)
+            self.approve(item)
+            self.client.post(f'{ROOT}posts/{item.pk}/retry/')
+            self.assertIsNone(services.send(item))
+            self.assertEqual(fake.posted(), [last])
+            self.assertContains(self.client.get(f'{ROOT}posts/{item.pk}/'), 'by the website')
+
+    def test_nothing_goes_out_without_the_owner(self):
+        fake, item = self.meta(), self.waiting()
+        self.approve(item, by=self.worker)
+        self.client.post(f'{ROOT}posts/{item.pk}/retry/')
+        services.send(item)
+        services.send_due()
+        self.assertEqual((item.status, fake.calls), ('awaiting', []))
+        self.approve(item, auto='0')                    # the screen said "by hand"
+        self.assertEqual((item.status, fake.calls), ('awaiting', []))
+
+    def test_posts_approved_by_hand_never_go_out_later(self):
+        MarketingSettings(auto_facebook=False).save()
+        fake, item = self.meta(), self.waiting(publish_at=timezone.now() + timedelta(minutes=1))
+        self.approve(item, auto='0')
+        self.assertEqual((item.status, item.auto), ('scheduled', False))
+        MarketingSettings(auto_facebook=True).save()
+        with mock.patch.object(services.timezone, 'now', return_value=timezone.now() + timedelta(hours=1)):
+            services.send_due()
+        self.assertEqual(fake.calls, [])
+
+    def test_timer_posts_what_is_due(self):
+        fake, soon, due = self.meta(), self.scheduled(3, caption='Later'), self.scheduled(-1, caption='Now')
+        self.assertEqual(self.client.post(ROOT + 'run/').status_code, 404)
+        with self.settings(MARKETING_RUN_KEY=''):
+            self.assertEqual(self.client.post(ROOT + 'run/', headers={'X-Run-Key': ''}).status_code, 404)
+            dated = self.waiting(publish_at=timezone.now() + timedelta(hours=5), caption='No timer')
+            self.approve(dated)
+            self.assertEqual(dated.status, 'awaiting')
+        with self.settings(MARKETING_RUN_KEY='knock'):
+            self.assertEqual(self.client.post(ROOT + 'run/', headers={'X-Run-Key': 'wrong'}).status_code, 404)
+            self.assertEqual(self.client.get(ROOT + 'run/', headers={'X-Run-Key': 'knock'}).status_code, 405)
+            self.assertEqual(self.client.post(ROOT + 'run/', headers={'X-Run-Key': 'knock'}).json(), {'looked': True, 'sent': 1})
+            with self.assertNumQueries(0):              # the database may sleep between posts
+                self.assertEqual(self.client.post(ROOT + 'run/', headers={'X-Run-Key': 'knock'}).json(), {'looked': False})
+        for item, status in ((soon, 'scheduled'), (due, 'published')):
+            item.refresh_from_db()
+            self.assertEqual(item.status, status)
+        self.assertEqual(len(fake.posted()), 1)
+
+    def test_changed_or_missed_posts_wait_for_a_person(self):
+        fake, late = self.meta(), self.scheduled(-7, caption='Missed')
+        changed = self.scheduled(-1, caption='Strong sofa')
+        Product.objects.filter(pk=self.sofa.pk).update(price=20000)
+        services.send_due()
+        changed.refresh_from_db()
+        late.refresh_from_db()
+        self.assertEqual((changed.status, late.status, fake.calls), ('awaiting', 'awaiting', []))
+        late = self.scheduled(-7, caption='Missed again')
+        services.send_due()
+        late.refresh_from_db()
+        self.assertEqual((late.status, fake.calls), ('failed', []))
+
+    def test_failures_are_told_and_can_be_retried(self):
+        item = self.waiting()
+        self.meta(photos={'error': {'code': 100, 'message': 'Bad SECRETKEY photo'}})
+        page = self.approve(item)
+        self.assertEqual(item.status, 'failed')
+        self.assertContains(page, 'Bad [key] photo')
+        self.assertNotContains(page, 'may still have gone out')
+        fake = self.meta()
+        self.client.post(f'{ROOT}posts/{item.pk}/retry/')
+        item.refresh_from_db()
+        self.assertEqual((item.status, len(fake.posted())), ('published', 1))
+
+    def test_no_answer_is_never_retried_alone(self):
+        item = self.waiting()
+        fake = self.meta(photos=requests.Timeout('url?access_token=SECRETKEY'))
+        page = self.approve(item)
+        self.assertEqual(item.status, 'failed')
+        self.assertContains(page, 'may still have gone out')
+        self.assertNotContains(page, 'SECRETKEY')
+        services.send_due()
+        self.assertEqual(len(fake.posted()), 1)
+        services.mark_posted(item, self.admin)          # the owner looked, and it was there
+        stuck = self.scheduled(-1, caption='Cut off')
+        ContentItem.objects.filter(pk=stuck.pk).update(
+            status='sending', sending_since=timezone.now() - timedelta(minutes=11))
+        services.send_due()
+        stuck.refresh_from_db()
+        self.assertEqual((stuck.status, len(fake.posted())), ('failed', 1))
+
+    def test_expired_key_switches_posting_off(self):
+        self.meta(photos={'error': {'code': 190, 'message': 'expired'}})
+        self.approve(self.waiting())
+        self.assertFalse(services.will_post('facebook') or services.will_post('instagram'))
+        self.assertContains(self.client.get(ROOT + 'settings/'), 'has expired')
+
+    def test_connection_test_posts_nothing(self):
+        Connection.objects.all().delete()
+        self.assertFalse(services.will_post('facebook'))
+        fake = self.meta()
+        self.client.force_login(self.worker)
+        self.assertEqual(self.client.post(ROOT + 'test-connection/').status_code, 403)
+        self.client.force_login(self.admin)
+        page = self.client.post(ROOT + 'test-connection/', follow=True)
+        self.assertContains(page, 'Connected to Mjomba Furniture')
+        self.assertContains(page, '@mjomba')
+        self.assertNotContains(page, 'SECRETKEY')
+        self.assertEqual(fake.posted(), [])
+        self.meta(name=requests.Timeout())
+        channels.test()
+        self.assertTrue(services.will_post('facebook'))         # one slow answer changes nothing
+
+    def test_instagram_needs_a_photo(self):
+        self.assertIn('Instagram needs a photo.', services.problems(self.post('instagram', product=None, caption='Hello')))
