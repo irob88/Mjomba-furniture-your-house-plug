@@ -153,6 +153,20 @@ class Posts(Marketing, TestCase):
         item.refresh_from_db()
         self.assertEqual(item.status, 'awaiting')
 
+    def test_free_delivery_is_for_new_items_only(self):
+        MarketingSettings(delivery_rules='Free delivery along Thika Road for new items.', delivery_confirmed=True).save()
+        Product.objects.filter(pk=self.sofa.pk).update(condition='second-hand')
+        self.sofa.refresh_from_db()
+        self.assertTrue(services.problems(self.post(caption='Free delivery in Ruiru')))
+        item = services.create_drafts([self.sofa], ['facebook'], 'delivery', self.worker)[0]
+        self.assertNotIn('Free', item.caption)
+        self.assertEqual(services.problems(item), [])
+        Product.objects.filter(pk=self.sofa.pk).update(condition='new')
+        self.sofa.refresh_from_db()
+        elsewhere = self.post(caption='Free delivery in Kisumu')
+        self.assertEqual(services.problems(elsewhere), [])
+        self.assertTrue(services.warnings(elsewhere))            # the owner is shown the real rule
+
     def test_changes_cancel_the_approval(self):
         changes = [{'price': 15000}, {'quantity': 0}, {'status': 'sold'}, {'image': 'products/y.jpg'}]
         for n, change in enumerate(changes):

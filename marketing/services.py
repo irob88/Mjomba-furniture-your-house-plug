@@ -98,6 +98,8 @@ def problems(item):
                          f'but the shop price is {drafts.money(p.price)}.')
     if FREE_DELIVERY.search(text) and not rules.delivery_confirmed:
         found.append('The text promises free delivery, and your delivery rules are not confirmed in Settings.')
+    elif FREE_DELIVERY.search(text) and p and p.condition == 'second-hand' and rules.free_delivery_new_only:
+        found.append('The text promises free delivery, but that is for new items only. This one is second-hand.')
     if PAYMENT.search(text) and not rules.payment_confirmed:
         found.append('The text mentions deposits or paying on delivery, and your payment rules are not confirmed in Settings.')
     if text and ContentItem.objects.filter(
@@ -113,6 +115,9 @@ def warnings(item):
     claims = sorted({m.group(0).lower() for m in CLAIMS.finditer(item.caption)})
     if claims:
         found.append(f'Check this is true: {", ".join(claims)}.')
+    rules = MarketingSettings.load()
+    if FREE_DELIVERY.search(item.caption.replace(rules.delivery_rules, '') if rules.delivery_rules else item.caption):
+        found.append(f'This promises free delivery. Your rule is: {rules.delivery_rules or "not written yet"}')
     if not item.product and amounts(item.caption):
         found.append('This post has a price but no product, so the shop cannot check it.')
     if item.publish_at and item.publish_at < timezone.now() and item.status != 'published':

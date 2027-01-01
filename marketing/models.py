@@ -37,6 +37,9 @@ class MarketingSettings(models.Model):
     delivery_confirmed = models.BooleanField(
         'These delivery rules are correct', default=False,
         help_text='Until you tick this, no post may promise free delivery.')
+    free_delivery_new_only = models.BooleanField(
+        'Free delivery is for new items only', default=True,
+        help_text='Posts about second-hand items may not promise it.')
     payment_rules = models.TextField(
         'Payment rules', max_length=500, blank=True, help_text='For example when customers pay, and any deposit.')
     payment_confirmed = models.BooleanField(

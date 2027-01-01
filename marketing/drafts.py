@@ -36,7 +36,9 @@ def compose(product, channel, angle, rules, shop):
         lines.insert(0, 'Condition: second-hand')
     if angle != 'price':
         lines.append(f'Price: {money(product.price)}')
-    if angle == 'delivery' and rules.delivery_confirmed and rules.delivery_rules:
+    second_hand = product.condition == 'second-hand'
+    if angle == 'delivery' and rules.delivery_confirmed and rules.delivery_rules and not (
+            second_hand and rules.free_delivery_new_only):
         lines.append(rules.delivery_rules)
     if angle in ('price', 'trust') and rules.payment_confirmed and rules.payment_rules:
         lines.append(rules.payment_rules)
